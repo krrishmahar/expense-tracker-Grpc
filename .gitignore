@@ -225,3 +225,6 @@ README.html
 .DS_Store
 out/
 .micronaut/
+
+.env
+.env.*
