@@ -22,7 +22,7 @@
     <module>api-gateway</module>
     <module>profile-service</module>
     <module>expense-service</module>
-    <module>grpc-java</module>
+    <module>grpc-contracts</module>
   </modules>
 
   <properties>
@@ -30,6 +30,7 @@
     <spring-cloud.version>2025.0.3</spring-cloud.version>
     <jjwt.version>0.11.5</jjwt.version>
     <springdoc.version>2.6.0</springdoc.version>
+    <grpc.version>1.81.0</grpc.version>
   </properties>
 
   <dependencyManagement>
@@ -75,6 +76,15 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.14.1</version>
         <scope>compile</scope>
+      </dependency>
+
+      <!-- One gRPC version across all other services -->
+      <dependency>
+        <groupId>io.grpc</groupId>
+        <artifactId>grpc-bom</artifactId>
+        <version>${grpc.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
     </dependencies>
   </dependencyManagement>
