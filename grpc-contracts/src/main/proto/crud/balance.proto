@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.krrish.expensetracker.expense.crud";
+
+package krrish.expensetracker;
+
+message Balance {
+  double totalIncome = 1;
+  double totalExpense = 2;
+  double netBalance = 3;
+}
+
+// --- Balance ---
+message GetBalanceRequest { string ownerEmail = 1; }
+message GetBalanceResponse { Balance balance = 1; }

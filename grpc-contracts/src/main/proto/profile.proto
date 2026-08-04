@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.krrish.expensetracker.profile";
+option java_outer_classname = "ProfileServiceProto";
+option objc_class_prefix = "PFS";
+
+package profile;
+
+// shared Auth Payload
+message TokenInfo {
+  string token = 1;
+  google.protobuf.Timestamp issuedAt = 2;
+  google.protobuf.Timestamp expiredAt = 3;
+}
+
+// mirrors ProfileEntity
+message Profile {
+  string profileId = 1;
+  string fullName = 2;
+  string email = 3;
+  string profileImageUrl = 4;
+  google.protobuf.Timestamp createdAt = 5;
+  google.protobuf.Timestamp deletedAt = 6;
+  bool isActive = 7;
+}
+
+// RegisterRequest is the request for registration.
+message RegisterRequest {
+  string fullName = 1;
+  string email = 2;
+  string password = 3;
+}
+
+// RegisterResponse is the response for registration.
+message RegisterResponse {
+  TokenInfo token = 1;
+  Profile profile = 2;
+}
+
+// LoginRequest is the request for login.
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+// LoginResponse is the response for login.
+message LoginResponse {
+  TokenInfo tokenInfo = 1;
+}
+
+// ProfileRequest is the request for profile.
+message ProfileRequest {
+  string email = 1;
+}
+
+// ProfileResponse is the response for profile.
+message ProfileResponse {
+  Profile profile = 1;
+}
+
+// ProfileService is the ProfileService service.
+service ProfileService {
+  // 3 unary rpcs: Register, Login, GetProfile
+  rpc Register(RegisterRequest) returns (RegisterResponse)  {}
+  rpc Login(LoginRequest) returns (LoginResponse) {}
+  rpc GetProfile(ProfileRequest) returns (ProfileResponse)  {}
+}

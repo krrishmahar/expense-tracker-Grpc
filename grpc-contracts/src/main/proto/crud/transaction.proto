@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+import "crud/category.proto";
+
+option java_multiple_files = true;
+option java_package = "com.krrish.expensetracker.expense.crud";
+
+package krrish.expensetracker;
+
+message Transaction {
+  string transactionId = 1;
+  double amount = 2;
+  string categoryId = 3;
+  EntryType type = 4;
+  string description = 5;
+  google.protobuf.Timestamp occurredAt = 6;
+  string ownerEmail = 7;
+}
+
+// --- Transaction CRUD ---
+message CreateTransactionRequest { Transaction transaction = 1; }
+message CreateTransactionResponse { Transaction transaction = 1; }
+message GetTransactionRequest { string transactionId = 1; }
+message GetTransactionResponse { Transaction transaction = 1; }
+message ListTransactionsRequest {
+  string ownerEmail = 1;
+  string categoryId = 2;   // optional filter, matches ?categoryId=
+  EntryType type = 3;      // optional filter, matches ?type=
+}
+message ListTransactionsResponse { repeated Transaction transactions = 1; }
+message UpdateTransactionRequest { Transaction transaction = 1; }
+message UpdateTransactionResponse { Transaction transaction = 1; }
+message DeleteTransactionRequest { string transactionId = 1; }
+message DeleteTransactionResponse { bool success = 1; }

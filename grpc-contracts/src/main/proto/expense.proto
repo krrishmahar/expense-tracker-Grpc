@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+import "crud/transaction.proto";
+import "crud/category.proto";
+import "crud/income.proto";
+import "crud/balance.proto";
+
+option java_multiple_files = true;
+option java_package = "com.krrish.expensetracker.expense";
+option java_outer_classname = "ExpenseServiceProto";
+option objc_class_prefix = "EXS";
+
+package krrish.expensetracker;
+
+service ExpenseService {
+  rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
+  rpc GetCategory(GetCategoryRequest) returns (GetCategoryResponse);
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse) {}
+  rpc UpdateCategory(UpdateCategoryRequest) returns (UpdateCategoryResponse) {}
+  rpc DeleteCategory(DeleteCategoryRequest) returns (DeleteCategoryResponse) {}
+
+  rpc CreateTransaction(CreateTransactionRequest) returns (CreateTransactionResponse) {}
+  rpc GetTransaction(GetTransactionRequest) returns (GetTransactionResponse) {}
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse) {}
+  rpc UpdateTransaction(UpdateTransactionRequest) returns (UpdateTransactionResponse) {}
+  rpc DeleteTransaction(DeleteTransactionRequest) returns (DeleteTransactionResponse) {}
+
+  rpc GetIncome(GetIncomeRequest) returns (GetIncomeResponse) {}
+  rpc SetIncome(SetIncomeRequest) returns (SetIncomeResponse) {}
+  rpc AddIncome(AddIncomeRequest) returns (AddIncomeResponse) {}
+
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse) {}
+}

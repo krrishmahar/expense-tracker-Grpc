@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.krrish.expensetracker.expense.crud";
+
+package krrish.expensetracker;
+
+message Income {
+  string ownerEmail = 1;
+  double amount = 2;
+  google.protobuf.Timestamp updatedAt = 3;
+}
+
+// --- Income ---
+message GetIncomeRequest { string ownerEmail = 1; }
+message GetIncomeResponse { Income income = 1; }
+message SetIncomeRequest { string ownerEmail = 1; double amount = 2; }
+message SetIncomeResponse { Income income = 1; }
+message AddIncomeRequest { string ownerEmail = 1; double amount = 2; }
+message AddIncomeResponse { Income income = 1; }
