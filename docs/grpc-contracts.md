@@ -10,17 +10,17 @@ Configured in [`grpc-contracts/pom.xml`](../grpc-contracts/pom.xml):
 
 - **Parent:** `com.krrish.expensetracker:expense-tracker-parent:1.0.0-SNAPSHOT`
 - **Dependencies:**
-  - `io.grpc:grpc-protobuf`
+  - `io.grpc:grpc-protobuf` (managed via `spring-grpc-dependencies:0.11.0` -> gRPC `1.74.0`)
   - `io.grpc:grpc-stub`
-  - `com.google.protobuf:protobuf-java-util:3.25.9`
+  - `com.google.protobuf:protobuf-java-util` (managed via `spring-grpc-dependencies:0.11.0` -> Protobuf `4.31.1`)
   - `com.google.j2objc:j2objc-annotations:3.1`
 - **Code Generation (`org.xolstice.maven.plugins:protobuf-maven-plugin:0.6.1`):**
-  - `os-maven-plugin:1.7.1` detects `${os.detected.classifier}`.
-  - `protocArtifact`: `com.google.protobuf:protoc:3.25.8:exe:${os.detected.classifier}`
+  - `os-maven-plugin:1.7.0` (root extension) detects `${os.detected.classifier}`.
+  - `protocArtifact`: `com.google.protobuf:protoc:${protobuf.version}:exe:${os.detected.classifier}` (`4.31.1`)
   - `pluginId`: `grpc-java`
-  - `pluginArtifact`: `io.grpc:protoc-gen-grpc-java:1.83.1:exe:${os.detected.classifier}`
+  - `pluginArtifact`: `io.grpc:protoc-gen-grpc-java:${grpc.version}:exe:${os.detected.classifier}` (`1.74.0`)
   - Goals executed: `compile` (Protobuf messages) and `compile-custom` (gRPC service stubs).
-- **Compiler Target:** `maven.compiler.source` and `maven.compiler.target` are set to `25`.
+- **Compiler Target:** `maven.compiler.source` and `maven.compiler.target` are aligned to `${java.version}` (`21`).
 
 ### Proto File Layout
 

@@ -37,9 +37,9 @@ flowchart TB
     GW --> PROFILE
     GW --> EXPENSE
 
-    GRPC -. "Contract dependency (planned)" .-> GW
-    GRPC -. "Contract dependency (planned)" .-> PROFILE
-    GRPC -. "Contract dependency (planned)" .-> EXPENSE
+    GRPC -. "Contract dependency" .-> GW
+    GRPC -. "Contract dependency" .-> PROFILE
+    GRPC -. "Contract dependency" .-> EXPENSE
 
     PROFILE --> PG_PROFILE
     EXPENSE --> PG_EXPENSE
@@ -68,16 +68,20 @@ Defined in [`pom.xml`](../pom.xml):
 - **Properties:**
   - `java.version`: `21`
   - `spring-cloud.version`: `2025.0.3`
-  - `jjwt.version`: `0.11.5`
+  - `spring-grpc.version`: `0.11.0`
+  - `jjwt.version`: `0.12.6`
   - `springdoc.version`: `2.6.0`
-  - `grpc.version`: `1.81.0`
+  - `grpc.version`: `1.74.0`
+  - `protobuf.version`: `4.31.1`
 - **Managed BOMs & Dependencies:**
   - `org.springframework.cloud:spring-cloud-dependencies` (`${spring-cloud.version}`)
-  - `io.grpc:grpc-bom` (`${grpc.version}`)
+  - `org.springframework.grpc:spring-grpc-dependencies` (`${spring-grpc.version}`, managing gRPC `1.74.0` and Protobuf `4.31.1`)
+  - `com.krrish.expensetracker:grpc-contracts` (`1.0.0-SNAPSHOT`)
   - `io.jsonwebtoken:jjwt-{api,impl,jackson}` (`${jjwt.version}`)
   - `org.springdoc:springdoc-openapi-starter-webmvc-ui` (`${springdoc.version}`)
-  - `org.apache.maven.plugins:maven-compiler-plugin` (`3.14.1`)
-- **Build Extension:** `kr.motd.maven:os-maven-plugin:1.7.0` (populates `${os.detected.classifier}` for native `protoc` and `protoc-gen-grpc-java` binaries).
+- **Build Plugins & Extensions:**
+  - `maven-compiler-plugin` (`3.14.1`) and `spring-boot-maven-plugin` in `<pluginManagement>`
+  - `kr.motd.maven:os-maven-plugin:1.7.0` extension (populates `${os.detected.classifier}` for native `protoc` and `protoc-gen-grpc-java` binaries).
 
 ---
 
@@ -86,23 +90,22 @@ Defined in [`pom.xml`](../pom.xml):
 ### 1. `eureka-service`
 
 - **Path:** [`eureka-service/`](../eureka-service)
-- **POM:** [`eureka-service/pom.xml`](../eureka-service/pom.xml) (`spring-cloud-starter-netflix-eureka-server`)
-- **Entrypoint:** [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java)
+- **POM:** [`eureka-service/pom.xml`](../eureka-service/pom.xml) (`spring-cloud-starter-netflix-eureka-server`, `spring-boot-maven-plugin`)
+- **Entrypoint:** [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) (`@SpringBootApplication` + `@EnableEurekaServer`)
 - **Configuration:** [`eureka-service/src/main/resources/application.yml`](../eureka-service/src/main/resources/application.yml)
   - `server.port`: `8761`
   - `spring.application.name`: `eureka-server`
   - `eureka.client.register-with-eureka`: `false`
   - `eureka.client.fetch-registry`: `false`
+  - `eureka.client.service-url.defaultZone`: `http://localhost:8761/eureka/`
   - `eureka.server.wait-time-in-ms-when-sync-empty`: `0`
-  - `eureka.service-url.defaultZone`: `http://localhost:8761/eureka/`
   - Eureka logging levels set to `OFF`
 
 ### 2. `api-gateway`
 
 - **Path:** [`api-gateway/`](../api-gateway)
 - **POM:** [`api-gateway/pom.xml`](../api-gateway/pom.xml) (`0.0.1-SNAPSHOT`)
-  - Overrides `java.version` to `21` and `spring-cloud.version` to `2025.1.2`.
-  - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-cloud-starter-netflix-eureka-client`, `jjwt-api`, `jjwt-impl:0.12.6`, `jjwt-jackson`, `lombok`.
+  - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
 - **Entrypoint:** [`ApiGatewayApplication.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/ApiGatewayApplication.java)
 - **Configuration:** [`api-gateway/src/main/resources/application.properties`](../api-gateway/src/main/resources/application.properties) (`spring.application.name=api-gateway`)
 
@@ -110,7 +113,7 @@ Defined in [`pom.xml`](../pom.xml):
 
 - **Path:** [`profile-service/`](../profile-service)
 - **POM:** [`profile-service/pom.xml`](../profile-service/pom.xml)
-  - Dependencies: `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-cloud-starter-netflix-eureka-client`, `spring-boot-devtools` (runtime, optional), `postgresql` (runtime), `jjwt-api`, `jjwt-impl:0.12.6`, `jjwt-jackson`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
+  - Dependencies: `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `spring-boot-devtools` (runtime, optional), `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
 - **Entrypoint:** [`ProfileServiceApplication.java`](../profile-service/src/main/java/com/krrish/expensetracker/profile_service/ProfileServiceApplication.java)
 - **Configuration:** [`profile-service/src/main/resources/application.properties`](../profile-service/src/main/resources/application.properties) (`spring.application.name=profile-service`)
 
@@ -118,8 +121,7 @@ Defined in [`pom.xml`](../pom.xml):
 
 - **Path:** [`expense-service/`](../expense-service)
 - **POM:** [`expense-service/pom.xml`](../expense-service/pom.xml) (`0.0.1-SNAPSHOT`)
-  - Overrides `java.version` to `21` and `spring-cloud.version` to `2025.1.2`.
-  - Dependencies: `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-web`, `spring-cloud-starter-netflix-eureka-client`, `postgresql`, `jjwt-api`, `jjwt-impl:0.12.6`, `jjwt-jackson`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
+  - Dependencies: `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-web`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
 - **Entrypoint:** [`ExpenseServiceApplication.java`](../expense-service/src/main/java/com/krrish/expensetracker/expense_service/ExpenseServiceApplication.java)
 - **Configuration:** [`expense-service/src/main/resources/application.properties`](../expense-service/src/main/resources/application.properties) (`spring.application.name=expense-service`)
 
@@ -132,20 +134,9 @@ Defined in [`pom.xml`](../pom.xml):
 
 ---
 
-## Observed Configuration Notes
+## Current Status & Remaining Implementation
 
-Inspecting the repository reveals several items that will need attention as development progresses:
+Phase 1 foundation alignment is complete (`./mvnw clean install` builds all modules on Java 21 and `eureka-service` runs on port `8761`). The domain services (`profile-service`, `expense-service`, `api-gateway`) still need their business implementation:
 
-1. **Missing `@EnableEurekaServer` & Package Mismatch in `eureka-service`**:
-   [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) is located under `com/krrish/expensetracker/eureka_service/`, but line 1 declares `package com.micro.eureka_service;` and lacks `@EnableEurekaServer`.
-2. **Eureka Client URL Key in `eureka-service/application.yml`**:
-   Line 14 sets `eureka.service-url.defaultZone` instead of the standard Spring Cloud Netflix property `eureka.client.service-url.defaultZone`.
-3. **Unwired `grpc-contracts` Dependency**:
-   `grpc-contracts` is part of the parent `<modules>` list, but is not yet listed in `<dependencies>` of `api-gateway`, `profile-service`, or `expense-service`.
-4. **Java & Dependency Version Skew Across POMs**:
-   - `grpc-contracts/pom.xml` targets Java `25`, whereas root `pom.xml`, `api-gateway/pom.xml`, and `expense-service/pom.xml` specify Java `21`.
-   - `jjwt-impl` is pinned to `0.12.6` in `api-gateway`, `profile-service`, and `expense-service`, while root `pom.xml` manages `jjwt-api` and `jjwt-jackson` at `0.11.5`.
-   - `spring-cloud.version` is `2025.0.3` in root `pom.xml`, while `api-gateway/pom.xml` and `expense-service/pom.xml` declare `2025.1.2` locally (note that `dependencyManagement` in the parent POM resolves `spring-cloud-dependencies` using the parent's `2025.0.3`).
-   - `grpc-contracts/pom.xml` specifies `grpc.version` = `1.82.0`, `protobuf.version` / `protoc.version` = `3.25.9`, `protocArtifact` = `3.25.8`, and `protoc-gen-grpc-java` = `1.83.1`.
-5. **Service Implementations Pending**:
-   No controllers, gRPC server/client beans, JPA entities/repositories, Spring Security configurations, `application.properties` datasource URLs, or Gateway routes exist yet.
+- **Service Implementations Pending:** No REST controllers, `@GrpcService` / gRPC client beans, JPA entities/repositories, Spring Security configurations, `application.properties` datasource URLs, or Gateway routes exist yet.
+- **PostgreSQL Host Port Conflict Note:** When running [`compose.yaml`](../compose.yaml), host port `5432` must be free (stop any existing local/Docker PostgreSQL on `5432` or adjust the host port mapping).

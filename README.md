@@ -30,12 +30,12 @@ flowchart LR
 
 | Module | Artifact ID | Role | Key Dependencies Configured | Current State |
 | :--- | :--- | :--- | :--- | :--- |
-| Root | `expense-tracker-parent` | Parent POM, BOMs (`spring-cloud-dependencies`, `grpc-bom`), shared properties | Spring Boot `3.5.16`, Spring Cloud `2025.0.3`, gRPC `1.81.0` | Configured |
-| [`eureka-service`](eureka-service/pom.xml) | `eureka-service` | Service registry (`eureka-server` on port `8761`) | `spring-cloud-starter-netflix-eureka-server` | Skeleton (`application.yml` configured; see [Architecture Notes](docs/architecture.md#observed-configuration-notes)) |
-| [`api-gateway`](api-gateway/pom.xml) | `api-gateway` | Reactive API Gateway & JWT edge verification | `spring-cloud-starter-gateway-server-webflux`, Eureka client, `jjwt`, Lombok | Skeleton (`ApiGatewayApplication`) |
-| [`profile-service`](profile-service/pom.xml) | `profile-service` | User registration, login, JWT issuance, profile lookup | Web, Data JPA, Security, Validation, Eureka client, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Skeleton (`ProfileServiceApplication`) |
-| [`expense-service`](expense-service/pom.xml) | `expense-service` | Categories, transactions, income tracking, balance calculation | Web, Data JPA, Security, Validation, Eureka client, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Skeleton (`ExpenseServiceApplication`) |
-| [`grpc-contracts`](grpc-contracts/pom.xml) | `grpc-contracts` | Shared `.proto` contracts and generated gRPC/Protobuf Java stubs | `grpc-protobuf`, `grpc-stub`, `protobuf-java-util`, `protobuf-maven-plugin` | `.proto` contracts complete (`ProfileService` & `ExpenseService`) |
+| Root | `expense-tracker-parent` | Parent POM, BOMs (`spring-cloud-dependencies`, `spring-grpc-dependencies`), shared properties | Spring Boot `3.5.16`, Spring Cloud `2025.0.3`, Spring gRPC `0.11.0` (`grpc 1.74.0`, `protobuf 4.31.1`), `jjwt 0.12.6` | Configured |
+| [`eureka-service`](eureka-service/pom.xml) | `eureka-service` | Service registry (`eureka-server` on port `8761`) | `spring-cloud-starter-netflix-eureka-server`, `spring-boot-maven-plugin` | Runnable (`@EnableEurekaServer` verified on `:8761`) |
+| [`api-gateway`](api-gateway/pom.xml) | `api-gateway` | Reactive API Gateway & JWT edge verification | `spring-cloud-starter-gateway-server-webflux`, Eureka client, `spring-grpc-client-spring-boot-starter`, `grpc-contracts`, `jjwt`, Lombok | Skeleton (`ApiGatewayApplication`) |
+| [`profile-service`](profile-service/pom.xml) | `profile-service` | User registration, login, JWT issuance, profile lookup | Web, Data JPA, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Skeleton (`ProfileServiceApplication`) |
+| [`expense-service`](expense-service/pom.xml) | `expense-service` | Categories, transactions, income tracking, balance calculation | Web, Data JPA, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Skeleton (`ExpenseServiceApplication`) |
+| [`grpc-contracts`](grpc-contracts/pom.xml) | `grpc-contracts` | Shared `.proto` contracts and generated gRPC/Protobuf Java stubs | `grpc-protobuf`, `grpc-stub`, `protobuf-java-util`, `protobuf-maven-plugin` | Compiled & installed (`ProfileService` & `ExpenseService` stubs) |
 
 ---
 
@@ -56,9 +56,7 @@ See [gRPC Contracts Documentation](docs/grpc-contracts.md) for every RPC signatu
 
 ## Prerequisites
 
-- **Java:**
-  - Root `pom.xml`, `api-gateway`, and `expense-service` target **Java 21** (`<java.version>21</java.version>`).
-  - `grpc-contracts/pom.xml` currently configures **Java 25** (`maven.compiler.source`/`target` = `25`). Ensure an appropriate JDK is installed (or align the compiler target version) before compiling all modules together.
+- **Java:** **Java 21** across all modules (`<java.version>21</java.version>`).
 - **Maven:** Included via the Maven Wrapper (`./mvnw` / `mvnw.cmd`, configured for Maven `3.9.16`).
 - **Docker & Docker Compose:** Required to run the PostgreSQL container defined in [`compose.yaml`](compose.yaml).
 
@@ -87,9 +85,6 @@ See [Database & Docker Documentation](docs/database-and-docker.md) for volume de
 ```bash
 ./mvnw clean install
 ```
-
-> [!IMPORTANT]
-> Check the JDK and POM notes in [Development & Roadmap](docs/development-and-roadmap.md) before running a full reactor build, especially regarding `grpc-contracts` targeting Java 25, `EurekaServiceApplication`'s package declaration, and aligned dependency versions.
 
 ---
 

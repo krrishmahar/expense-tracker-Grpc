@@ -21,37 +21,27 @@ This document summarizes how the repository was built (from Git commit history),
 
 ## Build & Tooling Notes
 
-1. **Java Version Alignment:**
-   - Root [`pom.xml`](../pom.xml), [`api-gateway/pom.xml`](../api-gateway/pom.xml), and [`expense-service/pom.xml`](../expense-service/pom.xml) declare Java `21`.
-   - [`grpc-contracts/pom.xml`](../grpc-contracts/pom.xml) configures `maven.compiler.source` and `maven.compiler.target` as `25`.
-   - Ensure JDK 25 is active when building `grpc-contracts`, or align all modules to a single LTS JDK (e.g., Java 21 or 25).
-2. **JJWT & Spring Cloud Version Consistency:**
-   - Root `pom.xml` sets `jjwt.version=0.11.5`, while `api-gateway`, `profile-service`, and `expense-service` specify `<version>0.12.6</version>` only on `jjwt-impl` (leaving `jjwt-api` and `jjwt-jackson` on `0.11.5`). Aligning `jjwt.version` in root `pom.xml` to `0.12.6` (and removing per-module overrides) avoids mixed API/impl runtime issues.
-   - Root `pom.xml` sets `spring-cloud.version=2025.0.3`, while `api-gateway` and `expense-service` declare `2025.1.2`.
-3. **Eureka Server Setup:**
-   - [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) currently declares `package com.micro.eureka_service;` instead of `package com.krrish.expensetracker.eureka_service;` and needs `@EnableEurekaServer`.
-   - [`eureka-service/src/main/resources/application.yml`](../eureka-service/src/main/resources/application.yml) uses `eureka.service-url.defaultZone` rather than `eureka.client.service-url.defaultZone`.
-4. **Tests Removed in Early Commit:**
-   - Commit `e4089a2` removed `spring-boot-starter-test` and `*ApplicationTests.java` across services; test dependencies and integration/unit tests can be re-introduced with test profiles or Testcontainers once services are implemented.
+1. **Phase 1 Alignment Completed:**
+   - All modules compile under **Java 21** (`${java.version}`).
+   - Root [`pom.xml`](../pom.xml) imports `spring-grpc-dependencies:0.11.0` (aligning gRPC `1.74.0` and Protobuf `4.31.1`) and unifies `jjwt.version` at `0.12.6` and `spring-cloud.version` at `2025.0.3`.
+   - `grpc-contracts` is wired into `api-gateway` (`spring-grpc-client-spring-boot-starter`), `profile-service` (`spring-grpc-spring-boot-starter`), and `expense-service` (`spring-grpc-spring-boot-starter`).
+   - [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) declares `package com.krrish.expensetracker.eureka_service;` with `@EnableEurekaServer`, [`eureka-service/pom.xml`](../eureka-service/pom.xml) includes `spring-boot-maven-plugin`, and [`eureka-service/src/main/resources/application.yml`](../eureka-service/src/main/resources/application.yml) uses `eureka.client.service-url.defaultZone`.
+2. **Tests Removed in Early Commit:**
+   - Commit `e4089a2` removed `spring-boot-starter-test` and `*ApplicationTests.java` across services; test dependencies and integration/unit tests can be re-introduced in Phase 5.
 
 ---
 
-## Suggested Implementation Roadmap
+## Implementation Roadmap
 
-1. **Fix Foundation & Build Alignment**
-   - Fix `EurekaServiceApplication` package declaration and add `@EnableEurekaServer`.
-   - Align Java version (`21` or `25`), `jjwt.version`, `spring-cloud.version`, and `grpc`/`protobuf` versions across parent and child POMs.
-   - Run `./mvnw clean install` to generate and install `grpc-contracts` stubs into the local Maven repository.
-2. **Wire gRPC Into Services**
-   - Add `com.krrish.expensetracker:grpc-contracts` as a dependency in `profile-service`, `expense-service`, and `api-gateway`.
-   - Add a gRPC Spring Boot integration (such as `spring-grpc` or `net.devh:grpc-spring-boot-starter` / `grpc-netty-shaded`) to run gRPC servers in `profile-service` and `expense-service` and gRPC clients in `api-gateway` (or inter-service callers).
-3. **Implement `profile-service`**
+1. **Phase 1: Align Build & Start Infra (Done)**
+   - Java 21 + BOM alignment, Eureka server fixes, `grpc-contracts` + `spring-grpc` wiring, `./mvnw clean install` verified, and `eureka-service` verified on `:8761`. *(Note: `compose.yaml` Postgres container requires host port `5432` to be available.)*
+2. **Phase 2: Implement `profile-service`**
    - Configure PostgreSQL datasource (`expense_tracker_profile_service`) and JPA properties.
-   - Implement `ProfileEntity`, repository, password hashing, JWT generation/validation (`TokenInfo`), and `ProfileService` (`Register`, `Login`, `GetProfile`).
-4. **Implement `expense-service`**
+   - Implement `ProfileEntity`, repository, password hashing, JWT generation/validation (`TokenInfo`), and `@GrpcService` `ProfileService` (`Register`, `Login`, `GetProfile`).
+3. **Phase 3: Implement `expense-service`**
    - Configure PostgreSQL datasource (`expense_tracker_expense_service`) and JPA properties.
-   - Implement `Category`, `Transaction`, and `Income` entities/repositories and `ExpenseService` RPCs (including filtered `ListTransactions` and `GetBalance` aggregation).
-5. **Configure `api-gateway` & Security**
-   - Add Eureka service discovery routing, REST-to-gRPC (or HTTP) facade/transcoding, and JWT authentication filters propagating authenticated user identity (`ownerEmail`) downstream.
-6. **Add Tests & OpenAPI Docs**
+   - Implement `Category`, `Transaction`, and `Income` entities/repositories and `@GrpcService` `ExpenseService` RPCs (including filtered `ListTransactions` and `GetBalance` aggregation).
+4. **Phase 4: Configure `api-gateway` & Security**
+   - Add Eureka service discovery routing, REST-to-gRPC facade/transcoding, and JWT authentication filters propagating authenticated user identity (`ownerEmail`) downstream.
+5. **Phase 5: Add Tests & OpenAPI Docs**
    - Restore `spring-boot-starter-test` and add unit/integration tests covering gRPC services, JWT auth, and PostgreSQL persistence.
