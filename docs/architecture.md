@@ -114,8 +114,9 @@ Defined in [`pom.xml`](../pom.xml):
 - **Path:** [`profile-service/`](../profile-service)
 - **POM:** [`profile-service/pom.xml`](../profile-service/pom.xml)
   - Dependencies: `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `spring-boot-devtools` (runtime, optional), `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
-- **Entrypoint:** [`ProfileServiceApplication.java`](../profile-service/src/main/java/com/krrish/expensetracker/profile_service/ProfileServiceApplication.java)
-- **Configuration:** [`profile-service/src/main/resources/application.properties`](../profile-service/src/main/resources/application.properties) (`spring.application.name=profile-service`)
+- **Entrypoint:** [`ProfileServiceApplication.java`](../profile-service/src/main/java/com/krrish/expensetracker/profile_service/ProfileServiceApplication.java) (`@ConfigurationPropertiesScan`)
+- **Configuration:** [`profile-service/src/main/resources/application.yml`](../profile-service/src/main/resources/application.yml) (`server.port` `8081`, `spring.grpc.server.port` `9091`, PostgreSQL `expense_tracker_profile_service`, Eureka registration, `app.jwt.*`)
+- **Implemented Components:** `ProfileEntity` (`profiles` table), `ProfileRepository`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig` (`BCryptPasswordEncoder` + stateless JWT), `ProfileService`, `ProfileMapper`, `ProfileGrpcService` (`@GrpcService`), `ProfileController` (`/api/v1/profiles`), `ProfileGrpcExceptionHandler`, `GlobalRestExceptionHandler`, and `OpenApiConfig`.
 
 ### 4. `expense-service`
 
@@ -136,7 +137,7 @@ Defined in [`pom.xml`](../pom.xml):
 
 ## Current Status & Remaining Implementation
 
-Phase 1 foundation alignment is complete (`./mvnw clean install` builds all modules on Java 21 and `eureka-service` runs on port `8761`). The domain services (`profile-service`, `expense-service`, `api-gateway`) still need their business implementation:
+Phase 1 (foundation alignment) and Phase 2 (`profile-service`) are complete. The remaining services (`expense-service` and `api-gateway`) still need their business implementation:
 
-- **Service Implementations Pending:** No REST controllers, `@GrpcService` / gRPC client beans, JPA entities/repositories, Spring Security configurations, `application.properties` datasource URLs, or Gateway routes exist yet.
+- **Remaining Services Pending:** No REST controllers, `@GrpcService` / gRPC client beans, JPA entities/repositories, Spring Security configurations, `application.yml` datasource URLs, or Gateway routes exist yet in `expense-service` or `api-gateway`.
 - **PostgreSQL Host Port Conflict Note:** When running [`compose.yaml`](../compose.yaml), host port `5432` must be free (stop any existing local/Docker PostgreSQL on `5432` or adjust the host port mapping).

@@ -35,9 +35,9 @@ This document summarizes how the repository was built (from Git commit history),
 
 1. **Phase 1: Align Build & Start Infra (Done)**
    - Java 21 + BOM alignment, Eureka server fixes, `grpc-contracts` + `spring-grpc` wiring, `./mvnw clean install` verified, and `eureka-service` verified on `:8761`. *(Note: `compose.yaml` Postgres container requires host port `5432` to be available.)*
-2. **Phase 2: Implement `profile-service`**
-   - Configure PostgreSQL datasource (`expense_tracker_profile_service`) and JPA properties.
-   - Implement `ProfileEntity`, repository, password hashing, JWT generation/validation (`TokenInfo`), and `@GrpcService` `ProfileService` (`Register`, `Login`, `GetProfile`).
+2. **Phase 2: Implement `profile-service` (Done)**
+   - Configured PostgreSQL datasource (`expense_tracker_profile_service`), JPA (`hibernate.ddl-auto: update`), HTTP `:8081`, gRPC `:9091`, Eureka client, and `app.jwt.*` in [`application.yml`](../profile-service/src/main/resources/application.yml).
+   - Implemented `ProfileEntity`, `ProfileRepository`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`, `ProfileService`, `ProfileMapper`, `ProfileGrpcService` (`Register`, `Login`, `GetProfile`), `ProfileController` (`/api/v1/profiles`), and HTTP/gRPC exception handlers.
 3. **Phase 3: Implement `expense-service`**
    - Configure PostgreSQL datasource (`expense_tracker_expense_service`) and JPA properties.
    - Implement `Category`, `Transaction`, and `Income` entities/repositories and `@GrpcService` `ExpenseService` RPCs (including filtered `ListTransactions` and `GetBalance` aggregation).
