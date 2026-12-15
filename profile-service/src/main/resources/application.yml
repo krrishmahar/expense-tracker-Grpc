@@ -26,6 +26,8 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true
+    metadata-map:
+      grpc-port: ${GRPC_PORT:9091}
 
 app:
   jwt:

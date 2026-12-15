@@ -1,0 +1,26 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  grpc:
+    client:
+      channels:
+        profile-service:
+          address: ${PROFILE_GRPC_ADDRESS:static://localhost:9091}
+          negotiation-type: plaintext
+        expense-service:
+          address: ${EXPENSE_GRPC_ADDRESS:static://localhost:9092}
+          negotiation-type: plaintext
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:expense-tracker-dev-jwt-secret-key-at-least-32-bytes}

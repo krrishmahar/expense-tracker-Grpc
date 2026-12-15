@@ -105,9 +105,10 @@ Defined in [`pom.xml`](../pom.xml):
 
 - **Path:** [`api-gateway/`](../api-gateway)
 - **POM:** [`api-gateway/pom.xml`](../api-gateway/pom.xml) (`0.0.1-SNAPSHOT`)
-  - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
-- **Entrypoint:** [`ApiGatewayApplication.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/ApiGatewayApplication.java)
-- **Configuration:** [`api-gateway/src/main/resources/application.properties`](../api-gateway/src/main/resources/application.properties) (`spring.application.name=api-gateway`)
+  - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-cloud-starter-netflix-eureka-client`, `springdoc-openapi-starter-webflux-ui`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
+- **Entrypoint:** [`ApiGatewayApplication.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/ApiGatewayApplication.java) (`@ConfigurationPropertiesScan`)
+- **Configuration:** [`api-gateway/src/main/resources/application.yml`](../api-gateway/src/main/resources/application.yml) (`server.port` `8080`, `spring.grpc.client.channels.*`, Eureka registration, `app.jwt.secret`)
+- **Implemented Components:** `SecurityConfig` (`@EnableWebFluxSecurity`), `JwtAuthenticationWebFilter`, `JwtService`, `GrpcStubResolver` (Eureka `grpc-port` metadata + static fallback), `GatewayMapper`, `GatewayExceptionHandler`, `AuthController`, `CategoryGatewayController`, `TransactionGatewayController`, `IncomeGatewayController`, `BalanceGatewayController`, and `OpenApiConfig`.
 
 ### 3. `profile-service`
 
@@ -136,10 +137,10 @@ Defined in [`pom.xml`](../pom.xml):
 
 ---
 
-## Current Status & Remaining Implementation
+## Current Status & Remaining Work
 
-Phase 1 (foundation alignment), Phase 2 (`profile-service`), and Phase 3 (`expense-service`) are complete. The remaining application module (`api-gateway`) and test/deployment layers still need implementation:
+Phases 1–5 (foundation alignment, `profile-service`, `expense-service`, `api-gateway` REST-to-gRPC facade, and automated JUnit + E2E verification) are complete. Remaining work focuses on production hardening and deployment:
 
-- **Remaining Application Work:** `api-gateway` currently only has `ApiGatewayApplication` and `spring.application.name=api-gateway`—no gateway routes, JWT validation filter, or REST-to-gRPC aggregation/forwarding exist yet.
-- **Testing & Deployment Pending:** No automated JUnit/integration test suites, Dockerfiles/Compose app definitions, or CI/CD workflows exist yet (see [Development History & Roadmap](development-and-roadmap.md) and [PLAN.md](PLAN.md)).
+- **Testing & Verification:** Unit, slice, and in-process gRPC tests are implemented in `api-gateway` (6 tests), `profile-service` (9 tests), and `expense-service` (9 tests).
+- **Production Hardening & Deployment Pending:** Flyway database migrations, Spring Boot Actuator health/metrics, multi-stage Dockerfiles + full-stack Compose, and CI/CD pipelines remain to be added (see [Development History & Roadmap](development-and-roadmap.md) and [PLAN.md](PLAN.md)).
 - **PostgreSQL Host Port Conflict Note:** When running [`compose.yaml`](../compose.yaml), host port `5432` must be free (stop any existing local/Docker PostgreSQL on `5432` or adjust the host port mapping).

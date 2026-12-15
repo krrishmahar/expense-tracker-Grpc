@@ -26,8 +26,8 @@ This document summarizes how the repository was built (from Git commit history),
    - Root [`pom.xml`](../pom.xml) imports `spring-grpc-dependencies:0.11.0` (aligning gRPC `1.74.0` and Protobuf `4.31.1`) and unifies `jjwt.version` at `0.12.6` and `spring-cloud.version` at `2025.0.3`.
    - `grpc-contracts` is wired into `api-gateway` (`spring-grpc-client-spring-boot-starter`), `profile-service` (`spring-grpc-spring-boot-starter`), and `expense-service` (`spring-grpc-spring-boot-starter`).
    - [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) declares `package com.krrish.expensetracker.eureka_service;` with `@EnableEurekaServer`, [`eureka-service/pom.xml`](../eureka-service/pom.xml) includes `spring-boot-maven-plugin`, and [`eureka-service/src/main/resources/application.yml`](../eureka-service/src/main/resources/application.yml) uses `eureka.client.service-url.defaultZone`.
-2. **Tests Removed in Early Commit:**
-   - Commit `e4089a2` removed `spring-boot-starter-test` and `*ApplicationTests.java` across services; test dependencies and integration/unit tests can be re-introduced in Phase 5.
+2. **Test Suites Restored (Phase 5):**
+   - `spring-boot-starter-test`, `spring-security-test`, `reactor-test`, and `grpc-inprocess` (`test` scope) are configured across `api-gateway`, `profile-service`, and `expense-service`, running 24 automated JUnit 5 tests via `./mvnw test`.
 
 ---
 
@@ -42,7 +42,11 @@ This document summarizes how the repository was built (from Git commit history),
    - Configured PostgreSQL datasource (`expense_tracker_expense_service`), JPA (`hibernate.ddl-auto: update`), HTTP `:8082`, gRPC `:9092`, Eureka client, and `app.jwt.secret` in [`application.yml`](../expense-service/src/main/resources/application.yml); upgraded `springdoc.version` to `2.8.5` in root [`pom.xml`](../pom.xml) for Spring Boot `3.5.16` compatibility.
    - Updated `crud/income.proto`, `crud/balance.proto` (`string` monetary fields), and `crud/category.proto`/`crud/transaction.proto` (`ownerEmail` on get/delete requests).
    - Implemented `CategoryEntity`, `TransactionEntity`, `IncomeEntity`, repositories (with `JOIN FETCH t.category`), stateless JWT validation, `CategoryService`, `TransactionService`, `IncomeService`, `BalanceService`, `ExpenseMapper`, `ExpenseGrpcService` (all 14 RPCs), and REST controllers (`/api/v1/categories`, `/api/v1/transactions`, `/api/v1/income`, `/api/v1/balance`).
-4. **Phase 4: Configure `api-gateway` & Security**
-   - Add Eureka service discovery routing, REST-to-gRPC facade/transcoding, and JWT authentication filters propagating authenticated user identity (`ownerEmail`) downstream.
-5. **Phase 5: Add Tests & OpenAPI Docs**
-   - Restore `spring-boot-starter-test` and add unit/integration tests covering gRPC services, JWT auth, and PostgreSQL persistence.
+4. **Phase 4: Configure `api-gateway` & Security (Done)**
+   - Configured reactive WebFlux security (`SecurityConfig`, `JwtAuthenticationWebFilter`, `JwtService`) on port `8080` in [`application.yml`](../api-gateway/src/main/resources/application.yml), plus `springdoc-openapi-starter-webflux-ui`.
+   - Implemented `GrpcStubResolver` (discovering `PROFILE-SERVICE` and `EXPENSE-SERVICE` gRPC ports via Eureka `grpc-port` metadata with static fallback), `GatewayMapper` (`Schedulers.boundedElastic()`), `GatewayExceptionHandler`, and all 5 REST-to-gRPC controllers (`/api/v1/auth/*`, `/api/v1/profiles/me`, `/api/v1/categories`, `/api/v1/transactions`, `/api/v1/income`, `/api/v1/balance`).
+5. **Phase 5: Automated Tests & E2E Verification (Done)**
+   - Added 24 automated JUnit 5 tests (`api-gateway`: 6, `profile-service`: 9, `expense-service`: 9) covering JWT parsing/issuance, domain validation, high-precision `BigDecimal` balance math, in-process gRPC servers/exception handlers, and reactive WebFlux security/routing.
+   - Verified full 4-service E2E flow (`eureka-service` + `profile-service` + `expense-service` + `api-gateway` + `postgres-db`) through `http://localhost:8080`.
+6. **Phase 6: Production Hardening & Deployment (Next — see [PLAN.md](PLAN.md))**
+   - Add Flyway migrations, Spring Boot Actuator health/metrics, multi-stage Dockerfiles + full-stack `compose.yaml`, least-privilege DB roles, and GitHub Actions CI.

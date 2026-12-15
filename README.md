@@ -3,7 +3,7 @@
 A multi-module Spring Boot and Spring Cloud microservices backend for tracking personal income, expenses, categories, and net balances, built around shared **gRPC / Protocol Buffers** contracts (`grpc-contracts`), **Netflix Eureka** service discovery, **Spring Cloud Gateway (WebFlux)**, and **PostgreSQL**.
 
 > [!NOTE]
-> **Project Status:** This repository is currently in the **scaffolding and contract-definition phase**. The Maven multi-module structure, Docker Compose PostgreSQL multi-database setup, and complete `.proto` gRPC service/message definitions are in place, while service implementations (gRPC servers/clients, REST controllers, JPA entities, security/JWT filters, and gateway routes) have not yet been written.
+> **Project Status:** **Phases 1–5 are complete.** `eureka-service`, `grpc-contracts`, `profile-service`, `expense-service`, and the `api-gateway` REST-to-gRPC facade are implemented, covered by 24 automated JUnit tests, and verified end-to-end against PostgreSQL. Remaining work is production hardening and deployment (Flyway migrations, Actuator health/metrics, Dockerfiles/full-stack Compose, and CI/CD; see [docs/PLAN.md](docs/PLAN.md)).
 
 ---
 
@@ -15,8 +15,8 @@ flowchart LR
     Gateway -. "Service Discovery" .-> Eureka["eureka-service\n(Netflix Eureka Server :8761)"]
     Profile["profile-service\n(Auth & User Profiles)"] -. "Registers" .-> Eureka
     Expense["expense-service\n(Categories, Transactions, Income, Balance)"] -. "Registers" .-> Eureka
-    Gateway -- "gRPC / HTTP (planned)" --> Profile
-    Gateway -- "gRPC / HTTP (planned)" --> Expense
+    Gateway -- "gRPC (HTTP/2)" --> Profile
+    Gateway -- "gRPC (HTTP/2)" --> Expense
     Contracts["grpc-contracts\n(Protobuf & gRPC Stubs)"] -. "Shared Contracts" .-> Profile
     Contracts -. "Shared Contracts" .-> Expense
     Contracts -. "Shared Contracts" .-> Gateway
@@ -32,7 +32,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | Root | `expense-tracker-parent` | Parent POM, BOMs (`spring-cloud-dependencies`, `spring-grpc-dependencies`), shared properties | Spring Boot `3.5.16`, Spring Cloud `2025.0.3`, Spring gRPC `0.11.0` (`grpc 1.74.0`, `protobuf 4.31.1`), `jjwt 0.12.6` | Configured |
 | [`eureka-service`](eureka-service/pom.xml) | `eureka-service` | Service registry (`eureka-server` on port `8761`) | `spring-cloud-starter-netflix-eureka-server`, `spring-boot-maven-plugin` | Runnable (`@EnableEurekaServer` verified on `:8761`) |
-| [`api-gateway`](api-gateway/pom.xml) | `api-gateway` | Reactive API Gateway & JWT edge verification | `spring-cloud-starter-gateway-server-webflux`, Eureka client, `spring-grpc-client-spring-boot-starter`, `grpc-contracts`, `jjwt`, Lombok | Skeleton (`ApiGatewayApplication`) |
+| [`api-gateway`](api-gateway/pom.xml) | `api-gateway` | Reactive REST-to-gRPC gateway facade & JWT edge verification | `spring-cloud-starter-gateway-server-webflux`, Security, Validation, Eureka client, `spring-grpc-client-spring-boot-starter`, `grpc-contracts`, `jjwt`, Springdoc OpenAPI, Lombok | Implemented (HTTP `:8080` -> gRPC via Eureka `grpc-port`, E2E verified) |
 | [`profile-service`](profile-service/pom.xml) | `profile-service` | User registration, login, JWT issuance, profile lookup | Web, Data JPA, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Implemented (`ProfileService` gRPC `:9091` + REST `:8081`, verified against Postgres) |
 | [`expense-service`](expense-service/pom.xml) | `expense-service` | Categories, transactions, income tracking, balance calculation | Web, Data JPA, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Implemented (`ExpenseService` gRPC `:9092` + REST `:8082`, verified against Postgres) |
 | [`grpc-contracts`](grpc-contracts/pom.xml) | `grpc-contracts` | Shared `.proto` contracts and generated gRPC/Protobuf Java stubs | `grpc-protobuf`, `grpc-stub`, `protobuf-java-util`, `protobuf-maven-plugin` | Compiled & installed (`ProfileService` & `ExpenseService` stubs) |
@@ -80,11 +80,21 @@ Optional environment variable:
 
 See [Database & Docker Documentation](docs/database-and-docker.md) for volume details and inspection commands.
 
-### 2. Build with Maven Wrapper
+### 2. Build & Test with Maven Wrapper
 
 ```bash
-./mvnw clean install
+./mvnw clean test package
 ```
+
+### 3. API Gateway Endpoints (`http://localhost:8080`)
+
+| Area | Endpoints | Auth |
+| :--- | :--- | :--- |
+| Auth & Profile | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/profiles/me` | Public (`register`/`login`), Bearer JWT (`/me`) |
+| Categories | `POST /api/v1/categories`, `GET /api/v1/categories`, `GET /api/v1/categories/{id}`, `PUT /api/v1/categories/{id}`, `DELETE /api/v1/categories/{id}` | Bearer JWT |
+| Transactions | `POST /api/v1/transactions`, `GET /api/v1/transactions?categoryId=&type=`, `GET /api/v1/transactions/{id}`, `PUT /api/v1/transactions/{id}`, `DELETE /api/v1/transactions/{id}` | Bearer JWT |
+| Income & Balance | `GET /api/v1/income`, `PUT /api/v1/income`, `POST /api/v1/income/add`, `GET /api/v1/balance` | Bearer JWT |
+| Swagger UI | `http://localhost:8080/swagger-ui.html` (and `/v3/api-docs`) | Public |
 
 ---
 
