@@ -10,7 +10,7 @@ package krrish.expensetracker;
 
 message Transaction {
   string transactionId = 1;
-  double amount = 2;
+  string amount = 2;
   string categoryId = 3;
   EntryType type = 4;
   string description = 5;

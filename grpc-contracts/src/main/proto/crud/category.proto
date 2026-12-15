@@ -6,8 +6,9 @@ option java_package = "com.krrish.expensetracker.expense.crud";
 package krrish.expensetracker;
 
 enum EntryType {
-  INCOME = 0;
-  EXPENSE = 1;
+  ENTRY_TYPE_UNSPECIFIED = 0;
+  INCOME = 1;
+  EXPENSE = 2;
 }
 
 message Category {

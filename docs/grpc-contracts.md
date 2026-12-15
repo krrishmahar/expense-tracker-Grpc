@@ -107,7 +107,7 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
 | `DeleteCategory` | `DeleteCategoryRequest` | `DeleteCategoryResponse` |
 
 **Types & Messages:**
-- `enum EntryType`: `INCOME = 0`, `EXPENSE = 1`
+- `enum EntryType`: `ENTRY_TYPE_UNSPECIFIED = 0`, `INCOME = 1`, `EXPENSE = 2`
 - `message Category`: `string categoryId = 1`, `string name = 2`, `EntryType type = 3`, `string ownerEmail = 4`
 - `CreateCategoryRequest` / `CreateCategoryResponse`: `{ Category category = 1; }`
 - `GetCategoryRequest`: `{ string categoryId = 1; }`
@@ -131,7 +131,7 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
 **Messages:**
 - `message Transaction`:
   - `string transactionId = 1`
-  - `double amount = 2`
+  - `string amount = 2` (decimal string for exact high-precision values)
   - `string categoryId = 3`
   - `EntryType type = 4` (imported from `crud/category.proto`)
   - `string description = 5`
@@ -158,12 +158,12 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
 | `AddIncome` | `AddIncomeRequest` | `AddIncomeResponse` |
 
 **Messages:**
-- `message Income`: `string ownerEmail = 1`, `double amount = 2`, `google.protobuf.Timestamp updatedAt = 3`
+- `message Income`: `string ownerEmail = 1`, `string amount = 2`, `google.protobuf.Timestamp updatedAt = 3`
 - `GetIncomeRequest`: `{ string ownerEmail = 1; }`
 - `GetIncomeResponse`: `{ Income income = 1; }`
-- `SetIncomeRequest`: `{ string ownerEmail = 1; double amount = 2; }`
+- `SetIncomeRequest`: `{ string ownerEmail = 1; string amount = 2; }`
 - `SetIncomeResponse`: `{ Income income = 1; }`
-- `AddIncomeRequest`: `{ string ownerEmail = 1; double amount = 2; }`
+- `AddIncomeRequest`: `{ string ownerEmail = 1; string amount = 2; }`
 - `AddIncomeResponse`: `{ Income income = 1; }`
 
 #### Balance RPC ([`crud/balance.proto`](../grpc-contracts/src/main/proto/crud/balance.proto))
@@ -173,6 +173,6 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
 | `GetBalance` | `GetBalanceRequest` | `GetBalanceResponse` |
 
 **Messages:**
-- `message Balance`: `double totalIncome = 1`, `double totalExpense = 2`, `double netBalance = 3`
+- `message Balance`: `string totalIncome = 1`, `string totalExpense = 2`, `string netBalance = 3`
 - `GetBalanceRequest`: `{ string ownerEmail = 1; }`
 - `GetBalanceResponse`: `{ Balance balance = 1; }`

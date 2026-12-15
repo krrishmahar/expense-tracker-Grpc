@@ -6,9 +6,9 @@ option java_package = "com.krrish.expensetracker.expense.crud";
 package krrish.expensetracker;
 
 message Balance {
-  double totalIncome = 1;
-  double totalExpense = 2;
-  double netBalance = 3;
+  string totalIncome = 1;
+  string totalExpense = 2;
+  string netBalance = 3;
 }
 
 // --- Balance ---
