@@ -21,11 +21,11 @@ message Category {
 // --- Category CRUD ---
 message CreateCategoryRequest { Category category = 1; }
 message CreateCategoryResponse { Category category = 1; }
-message GetCategoryRequest { string categoryId = 1; }
+message GetCategoryRequest { string categoryId = 1; string ownerEmail = 2; }
 message GetCategoryResponse { Category category = 1; }
 message ListCategoriesRequest { string ownerEmail = 1; }
 message ListCategoriesResponse { repeated Category categories = 1; }
 message UpdateCategoryRequest { Category category = 1; }
 message UpdateCategoryResponse { Category category = 1; }
-message DeleteCategoryRequest { string categoryId = 1; }
+message DeleteCategoryRequest { string categoryId = 1; string ownerEmail = 2; }
 message DeleteCategoryResponse { bool success = 1; }

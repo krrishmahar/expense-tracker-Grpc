@@ -110,12 +110,12 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
 - `enum EntryType`: `ENTRY_TYPE_UNSPECIFIED = 0`, `INCOME = 1`, `EXPENSE = 2`
 - `message Category`: `string categoryId = 1`, `string name = 2`, `EntryType type = 3`, `string ownerEmail = 4`
 - `CreateCategoryRequest` / `CreateCategoryResponse`: `{ Category category = 1; }`
-- `GetCategoryRequest`: `{ string categoryId = 1; }`
+- `GetCategoryRequest`: `{ string categoryId = 1; string ownerEmail = 2; }`
 - `GetCategoryResponse`: `{ Category category = 1; }`
 - `ListCategoriesRequest`: `{ string ownerEmail = 1; }`
 - `ListCategoriesResponse`: `{ repeated Category categories = 1; }`
 - `UpdateCategoryRequest` / `UpdateCategoryResponse`: `{ Category category = 1; }`
-- `DeleteCategoryRequest`: `{ string categoryId = 1; }`
+- `DeleteCategoryRequest`: `{ string categoryId = 1; string ownerEmail = 2; }`
 - `DeleteCategoryResponse`: `{ bool success = 1; }`
 
 #### Transaction RPCs ([`crud/transaction.proto`](../grpc-contracts/src/main/proto/crud/transaction.proto))
@@ -138,7 +138,7 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
   - `google.protobuf.Timestamp occurredAt = 6`
   - `string ownerEmail = 7`
 - `CreateTransactionRequest` / `CreateTransactionResponse`: `{ Transaction transaction = 1; }`
-- `GetTransactionRequest`: `{ string transactionId = 1; }`
+- `GetTransactionRequest`: `{ string transactionId = 1; string ownerEmail = 2; }`
 - `GetTransactionResponse`: `{ Transaction transaction = 1; }`
 - `ListTransactionsRequest`:
   - `string ownerEmail = 1`
@@ -146,7 +146,7 @@ Source: [`grpc-contracts/src/main/proto/expense.proto`](../grpc-contracts/src/ma
   - `EntryType type = 3` (optional filter, matches `?type=`)
 - `ListTransactionsResponse`: `{ repeated Transaction transactions = 1; }`
 - `UpdateTransactionRequest` / `UpdateTransactionResponse`: `{ Transaction transaction = 1; }`
-- `DeleteTransactionRequest`: `{ string transactionId = 1; }`
+- `DeleteTransactionRequest`: `{ string transactionId = 1; string ownerEmail = 2; }`
 - `DeleteTransactionResponse`: `{ bool success = 1; }`
 
 #### Income RPCs ([`crud/income.proto`](../grpc-contracts/src/main/proto/crud/income.proto))

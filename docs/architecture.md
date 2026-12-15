@@ -70,7 +70,7 @@ Defined in [`pom.xml`](../pom.xml):
   - `spring-cloud.version`: `2025.0.3`
   - `spring-grpc.version`: `0.11.0`
   - `jjwt.version`: `0.12.6`
-  - `springdoc.version`: `2.6.0`
+  - `springdoc.version`: `2.8.5`
   - `grpc.version`: `1.74.0`
   - `protobuf.version`: `4.31.1`
 - **Managed BOMs & Dependencies:**
@@ -123,8 +123,9 @@ Defined in [`pom.xml`](../pom.xml):
 - **Path:** [`expense-service/`](../expense-service)
 - **POM:** [`expense-service/pom.xml`](../expense-service/pom.xml) (`0.0.1-SNAPSHOT`)
   - Dependencies: `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-web`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
-- **Entrypoint:** [`ExpenseServiceApplication.java`](../expense-service/src/main/java/com/krrish/expensetracker/expense_service/ExpenseServiceApplication.java)
-- **Configuration:** [`expense-service/src/main/resources/application.properties`](../expense-service/src/main/resources/application.properties) (`spring.application.name=expense-service`)
+- **Entrypoint:** [`ExpenseServiceApplication.java`](../expense-service/src/main/java/com/krrish/expensetracker/expense_service/ExpenseServiceApplication.java) (`@ConfigurationPropertiesScan`)
+- **Configuration:** [`expense-service/src/main/resources/application.yml`](../expense-service/src/main/resources/application.yml) (`server.port` `8082`, `spring.grpc.server.port` `9092`, PostgreSQL `expense_tracker_expense_service`, Eureka registration, `app.jwt.secret`)
+- **Implemented Components:** `CategoryEntity`, `TransactionEntity`, `IncomeEntity`, `EntryType`, `CategoryRepository`, `TransactionRepository`, `IncomeRepository`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`, `CategoryService`, `TransactionService`, `IncomeService`, `BalanceService`, `ExpenseMapper`, `ValidationUtils`, `ExpenseGrpcService` (`@GrpcService`), REST controllers (`/api/v1/categories`, `/api/v1/transactions`, `/api/v1/income`, `/api/v1/balance`), `ExpenseGrpcExceptionHandler`, `GlobalRestExceptionHandler`, and `OpenApiConfig`.
 
 ### 5. `grpc-contracts`
 
@@ -137,7 +138,8 @@ Defined in [`pom.xml`](../pom.xml):
 
 ## Current Status & Remaining Implementation
 
-Phase 1 (foundation alignment) and Phase 2 (`profile-service`) are complete. The remaining services (`expense-service` and `api-gateway`) still need their business implementation:
+Phase 1 (foundation alignment), Phase 2 (`profile-service`), and Phase 3 (`expense-service`) are complete. The remaining application module (`api-gateway`) and test/deployment layers still need implementation:
 
-- **Remaining Services Pending:** No REST controllers, `@GrpcService` / gRPC client beans, JPA entities/repositories, Spring Security configurations, `application.yml` datasource URLs, or Gateway routes exist yet in `expense-service` or `api-gateway`.
+- **Remaining Application Work:** `api-gateway` currently only has `ApiGatewayApplication` and `spring.application.name=api-gateway`—no gateway routes, JWT validation filter, or REST-to-gRPC aggregation/forwarding exist yet.
+- **Testing & Deployment Pending:** No automated JUnit/integration test suites, Dockerfiles/Compose app definitions, or CI/CD workflows exist yet (see [Development History & Roadmap](development-and-roadmap.md) and [PLAN.md](PLAN.md)).
 - **PostgreSQL Host Port Conflict Note:** When running [`compose.yaml`](../compose.yaml), host port `5432` must be free (stop any existing local/Docker PostgreSQL on `5432` or adjust the host port mapping).

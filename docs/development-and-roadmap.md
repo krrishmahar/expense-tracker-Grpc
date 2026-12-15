@@ -38,9 +38,10 @@ This document summarizes how the repository was built (from Git commit history),
 2. **Phase 2: Implement `profile-service` (Done)**
    - Configured PostgreSQL datasource (`expense_tracker_profile_service`), JPA (`hibernate.ddl-auto: update`), HTTP `:8081`, gRPC `:9091`, Eureka client, and `app.jwt.*` in [`application.yml`](../profile-service/src/main/resources/application.yml).
    - Implemented `ProfileEntity`, `ProfileRepository`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`, `ProfileService`, `ProfileMapper`, `ProfileGrpcService` (`Register`, `Login`, `GetProfile`), `ProfileController` (`/api/v1/profiles`), and HTTP/gRPC exception handlers.
-3. **Phase 3: Implement `expense-service`**
-   - Configure PostgreSQL datasource (`expense_tracker_expense_service`) and JPA properties.
-   - Implement `Category`, `Transaction`, and `Income` entities/repositories and `@GrpcService` `ExpenseService` RPCs (including filtered `ListTransactions` and `GetBalance` aggregation).
+3. **Phase 3: Implement `expense-service` (Done)**
+   - Configured PostgreSQL datasource (`expense_tracker_expense_service`), JPA (`hibernate.ddl-auto: update`), HTTP `:8082`, gRPC `:9092`, Eureka client, and `app.jwt.secret` in [`application.yml`](../expense-service/src/main/resources/application.yml); upgraded `springdoc.version` to `2.8.5` in root [`pom.xml`](../pom.xml) for Spring Boot `3.5.16` compatibility.
+   - Updated `crud/income.proto`, `crud/balance.proto` (`string` monetary fields), and `crud/category.proto`/`crud/transaction.proto` (`ownerEmail` on get/delete requests).
+   - Implemented `CategoryEntity`, `TransactionEntity`, `IncomeEntity`, repositories (with `JOIN FETCH t.category`), stateless JWT validation, `CategoryService`, `TransactionService`, `IncomeService`, `BalanceService`, `ExpenseMapper`, `ExpenseGrpcService` (all 14 RPCs), and REST controllers (`/api/v1/categories`, `/api/v1/transactions`, `/api/v1/income`, `/api/v1/balance`).
 4. **Phase 4: Configure `api-gateway` & Security**
    - Add Eureka service discovery routing, REST-to-gRPC facade/transcoding, and JWT authentication filters propagating authenticated user identity (`ownerEmail`) downstream.
 5. **Phase 5: Add Tests & OpenAPI Docs**

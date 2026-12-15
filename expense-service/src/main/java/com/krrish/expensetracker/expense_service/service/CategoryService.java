@@ -52,8 +52,12 @@ public class CategoryService {
     public CategoryEntity getCategory(
             UUID id,
             String ownerEmail) {
+        if (id == null) {
+            throw new IllegalArgumentException("categoryId is required");
+        }
+        String cleanEmail = ValidationUtils.normalizeOwnerEmail(ownerEmail);
         return categoryRepository
-                .findByIdAndOwnerEmailIgnoreCase(id, ownerEmail)
+                .findByIdAndOwnerEmailIgnoreCase(id, cleanEmail)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Category not found"
@@ -64,7 +68,8 @@ public class CategoryService {
     // GET ALL
     @Transactional(readOnly = true)
     public List<CategoryEntity> listCategories(String ownerEmail) {
-        return categoryRepository.findAllByOwnerEmailIgnoreCaseOrderByNameAsc(ownerEmail);
+        String cleanEmail = ValidationUtils.normalizeOwnerEmail(ownerEmail);
+        return categoryRepository.findAllByOwnerEmailIgnoreCaseOrderByNameAsc(cleanEmail);
     }
 
     // UPDATE
@@ -76,13 +81,13 @@ public class CategoryService {
             String ownerEmail
     ) {
         validateCategory(name, type);
-
-        CategoryEntity existingCategory = getCategory(id,ownerEmail);
+        String cleanEmail = ValidationUtils.normalizeOwnerEmail(ownerEmail);
+        CategoryEntity existingCategory = getCategory(id, cleanEmail);
         String normalizedName = name.trim();
 
         //check for duplicates, excluding this category
         if (categoryRepository.existsByOwnerEmailIgnoreCaseAndNameIgnoreCaseAndEntryTypeAndIdNot(
-                ownerEmail,
+                cleanEmail,
                 normalizedName,
                 type,
                 id
@@ -145,9 +150,6 @@ public class CategoryService {
     }
 
     private static String requireOwnerEmail(String ownerEmail) {
-        if (ownerEmail == null || ownerEmail.isBlank()) {
-            throw new IllegalArgumentException("ownerEmail must not be blank");
-        }
-        return ownerEmail.trim().toLowerCase();
+        return ValidationUtils.normalizeOwnerEmail(ownerEmail);
     }
 }

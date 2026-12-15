@@ -8,29 +8,50 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface TransactionRepository extends JpaRepository<TransactionEntity, UUID> {
 
+    @Query("""
+        SELECT t
+        FROM TransactionEntity t
+        JOIN FETCH t.category
+        WHERE t.id = :id
+          AND LOWER(t.ownerEmail) = LOWER(:ownerEmail)
+    """)
+    Optional<TransactionEntity> findByIdAndOwnerEmailIgnoreCase(
+            @Param("id") UUID id,
+            @Param("ownerEmail") String ownerEmail
+    );
+
     // Get all transactions belonging to a user.
+    @Query("""
+        SELECT t
+        FROM TransactionEntity t
+        JOIN FETCH t.category
+        WHERE LOWER(t.ownerEmail) = LOWER(:ownerEmail)
+        ORDER BY t.occurredAt DESC
+    """)
     List<TransactionEntity> findAllByOwnerEmailIgnoreCaseOrderByOccurredAtDesc(
-            String ownerEmail
+            @Param("ownerEmail") String ownerEmail
     );
 
     @Query("""
         SELECT t
-                FROM TransactionEntity t
-                WHERE LOWER(t.ownerEmail) = LOWER(:ownerEmail)
-                  AND (:categoryId IS NULL OR t.category.id = :categoryId)
-                  AND (:type IS NULL OR t.entryType = :type)
-                ORDER BY t.occurredAt DESC
+        FROM TransactionEntity t
+        JOIN FETCH t.category
+        WHERE LOWER(t.ownerEmail) = LOWER(:ownerEmail)
+          AND (:categoryId IS NULL OR t.category.id = :categoryId)
+          AND (:type IS NULL OR t.entryType = :type)
+        ORDER BY t.occurredAt DESC
     """)
     List<TransactionEntity> findFiltered(
             @Param("ownerEmail") String ownerEmail,
             @Param("categoryId") UUID categoryId,
             @Param("type") EntryType type);
 
-    // Calculate total income or expense for a user.
+    // Calculate total income    BigDecimal sumAmountByOwnerAndType( or expense for a user.
     @Query("""
         SELECT COALESCE(SUM(t.amount), 0)
         FROM TransactionEntity t
