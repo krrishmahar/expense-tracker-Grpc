@@ -228,3 +228,7 @@ out/
 
 .env
 .env.*
+!.env.example
+
+.vscode
+.idea

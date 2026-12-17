@@ -90,7 +90,7 @@ Defined in [`pom.xml`](../pom.xml):
 ### 1. `eureka-service`
 
 - **Path:** [`eureka-service/`](../eureka-service)
-- **POM:** [`eureka-service/pom.xml`](../eureka-service/pom.xml) (`spring-cloud-starter-netflix-eureka-server`, `spring-boot-maven-plugin`)
+- **POM:** [`eureka-service/pom.xml`](../eureka-service/pom.xml) (`spring-cloud-starter-netflix-eureka-server`, `spring-boot-starter-actuator`, `spring-boot-maven-plugin`)
 - **Entrypoint:** [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) (`@SpringBootApplication` + `@EnableEurekaServer`)
 - **Configuration:** [`eureka-service/src/main/resources/application.yml`](../eureka-service/src/main/resources/application.yml)
   - `server.port`: `8761`
@@ -105,7 +105,7 @@ Defined in [`pom.xml`](../pom.xml):
 
 - **Path:** [`api-gateway/`](../api-gateway)
 - **POM:** [`api-gateway/pom.xml`](../api-gateway/pom.xml) (`0.0.1-SNAPSHOT`)
-  - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-cloud-starter-netflix-eureka-client`, `springdoc-openapi-starter-webflux-ui`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
+  - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-actuator`, `spring-cloud-starter-netflix-eureka-client`, `springdoc-openapi-starter-webflux-ui`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
 - **Entrypoint:** [`ApiGatewayApplication.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/ApiGatewayApplication.java) (`@ConfigurationPropertiesScan`)
 - **Configuration:** [`api-gateway/src/main/resources/application.yml`](../api-gateway/src/main/resources/application.yml) (`server.port` `8080`, `spring.grpc.client.channels.*`, Eureka registration, `app.jwt.secret`)
 - **Implemented Components:** `SecurityConfig` (`@EnableWebFluxSecurity`), `JwtAuthenticationWebFilter`, `JwtService`, `GrpcStubResolver` (Eureka `grpc-port` metadata + static fallback), `GatewayMapper`, `GatewayExceptionHandler`, `AuthController`, `CategoryGatewayController`, `TransactionGatewayController`, `IncomeGatewayController`, `BalanceGatewayController`, and `OpenApiConfig`.
@@ -114,18 +114,18 @@ Defined in [`pom.xml`](../pom.xml):
 
 - **Path:** [`profile-service/`](../profile-service)
 - **POM:** [`profile-service/pom.xml`](../profile-service/pom.xml)
-  - Dependencies: `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `spring-boot-devtools` (runtime, optional), `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
+  - Dependencies: `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-actuator`, `flyway-core`, `flyway-database-postgresql`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `spring-boot-devtools` (runtime, optional), `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
 - **Entrypoint:** [`ProfileServiceApplication.java`](../profile-service/src/main/java/com/krrish/expensetracker/profile_service/ProfileServiceApplication.java) (`@ConfigurationPropertiesScan`)
-- **Configuration:** [`profile-service/src/main/resources/application.yml`](../profile-service/src/main/resources/application.yml) (`server.port` `8081`, `spring.grpc.server.port` `9091`, PostgreSQL `expense_tracker_profile_service`, Eureka registration, `app.jwt.*`)
+- **Configuration:** [`profile-service/src/main/resources/application.yml`](../profile-service/src/main/resources/application.yml) & [`application-prod.yml`](../profile-service/src/main/resources/application-prod.yml) (`server.port` `8081`, `spring.grpc.server.port` `9091`, Flyway `V1__init_profiles.sql`, `ddl-auto: validate`, Actuator probes, gRPC health, Eureka `grpc-port` metadata)
 - **Implemented Components:** `ProfileEntity` (`profiles` table), `ProfileRepository`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig` (`BCryptPasswordEncoder` + stateless JWT), `ProfileService`, `ProfileMapper`, `ProfileGrpcService` (`@GrpcService`), `ProfileController` (`/api/v1/profiles`), `ProfileGrpcExceptionHandler`, `GlobalRestExceptionHandler`, and `OpenApiConfig`.
 
 ### 4. `expense-service`
 
 - **Path:** [`expense-service/`](../expense-service)
 - **POM:** [`expense-service/pom.xml`](../expense-service/pom.xml) (`0.0.1-SNAPSHOT`)
-  - Dependencies: `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-web`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
+  - Dependencies: `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-web`, `spring-boot-starter-actuator`, `flyway-core`, `flyway-database-postgresql`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
 - **Entrypoint:** [`ExpenseServiceApplication.java`](../expense-service/src/main/java/com/krrish/expensetracker/expense_service/ExpenseServiceApplication.java) (`@ConfigurationPropertiesScan`)
-- **Configuration:** [`expense-service/src/main/resources/application.yml`](../expense-service/src/main/resources/application.yml) (`server.port` `8082`, `spring.grpc.server.port` `9092`, PostgreSQL `expense_tracker_expense_service`, Eureka registration, `app.jwt.secret`)
+- **Configuration:** [`expense-service/src/main/resources/application.yml`](../expense-service/src/main/resources/application.yml) & [`application-prod.yml`](../expense-service/src/main/resources/application-prod.yml) (`server.port` `8082`, `spring.grpc.server.port` `9092`, Flyway `V1__init_expense.sql`, `ddl-auto: validate`, Actuator probes, gRPC health, Eureka `grpc-port` metadata)
 - **Implemented Components:** `CategoryEntity`, `TransactionEntity`, `IncomeEntity`, `EntryType`, `CategoryRepository`, `TransactionRepository`, `IncomeRepository`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`, `CategoryService`, `TransactionService`, `IncomeService`, `BalanceService`, `ExpenseMapper`, `ValidationUtils`, `ExpenseGrpcService` (`@GrpcService`), REST controllers (`/api/v1/categories`, `/api/v1/transactions`, `/api/v1/income`, `/api/v1/balance`), `ExpenseGrpcExceptionHandler`, `GlobalRestExceptionHandler`, and `OpenApiConfig`.
 
 ### 5. `grpc-contracts`
@@ -139,8 +139,5 @@ Defined in [`pom.xml`](../pom.xml):
 
 ## Current Status & Remaining Work
 
-Phases 1–5 (foundation alignment, `profile-service`, `expense-service`, `api-gateway` REST-to-gRPC facade, and automated JUnit + E2E verification) are complete. Remaining work focuses on production hardening and deployment:
-
-- **Testing & Verification:** Unit, slice, and in-process gRPC tests are implemented in `api-gateway` (6 tests), `profile-service` (9 tests), and `expense-service` (9 tests).
-- **Production Hardening & Deployment Pending:** Flyway database migrations, Spring Boot Actuator health/metrics, multi-stage Dockerfiles + full-stack Compose, and CI/CD pipelines remain to be added (see [Development History & Roadmap](development-and-roadmap.md) and [PLAN.md](PLAN.md)).
+Phases 1–6 (foundation alignment, `profile-service`, `expense-service`, `api-gateway` REST-to-gRPC facade, 24 automated JUnit tests, Flyway migrations, Actuator probes, non-root Dockerfiles, full-stack Compose, `.env` hardening, and GitHub Actions CI) are complete and verified. Optional future phases (Kubernetes/Helm, Terraform IaC, OpenTelemetry/Prometheus/Grafana observability) are outlined in [PLAN.md](PLAN.md).
 - **PostgreSQL Host Port Conflict Note:** When running [`compose.yaml`](../compose.yaml), host port `5432` must be free (stop any existing local/Docker PostgreSQL on `5432` or adjust the host port mapping).

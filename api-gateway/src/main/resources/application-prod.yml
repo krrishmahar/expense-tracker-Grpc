@@ -1,0 +1,4 @@
+# Production profile: require explicit environment secrets with no fallback defaults.
+app:
+  jwt:
+    secret: ${JWT_SECRET}

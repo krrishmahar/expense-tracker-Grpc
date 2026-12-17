@@ -3,7 +3,7 @@
 A multi-module Spring Boot and Spring Cloud microservices backend for tracking personal income, expenses, categories, and net balances, built around shared **gRPC / Protocol Buffers** contracts (`grpc-contracts`), **Netflix Eureka** service discovery, **Spring Cloud Gateway (WebFlux)**, and **PostgreSQL**.
 
 > [!NOTE]
-> **Project Status:** **Phases 1–5 are complete.** `eureka-service`, `grpc-contracts`, `profile-service`, `expense-service`, and the `api-gateway` REST-to-gRPC facade are implemented, covered by 24 automated JUnit tests, and verified end-to-end against PostgreSQL. Remaining work is production hardening and deployment (Flyway migrations, Actuator health/metrics, Dockerfiles/full-stack Compose, and CI/CD; see [docs/PLAN.md](docs/PLAN.md)).
+> **Project Status:** **Phases 1–6 are complete.** All services (`eureka-service`, `profile-service`, `expense-service`, `api-gateway`), `grpc-contracts`, 24 automated JUnit tests, Flyway schema migrations, Actuator health/metrics, multi-stage non-root Dockerfiles, full-stack `compose.yaml`, `.env` configuration, and GitHub Actions CI are implemented and verified end-to-end.
 
 ---
 
@@ -64,26 +64,31 @@ See [gRPC Contracts Documentation](docs/grpc-contracts.md) for every RPC signatu
 
 ## Quick Start
 
-### 1. Start PostgreSQL (Multi-Database Container)
+### 1. Create `.env` Secrets
 
-[`compose.yaml`](compose.yaml) launches a `postgres:alpine` container (`postgres-db` on port `5432`) and uses [`entrypoint.sh`](entrypoint.sh) to initialize two dedicated databases and matching database users:
-
-- `expense_tracker_profile_service`
-- `expense_tracker_expense_service`
+Copy [`.env.example`](.env.example) to `.env` and generate strong secrets (never commit `.env`):
 
 ```bash
-docker compose up -d
+cp .env.example .env
+openssl rand -hex 64   # paste into JWT_SECRET
+openssl rand -hex 24   # generate POSTGRES_PASSWORD, PROFILE_DB_PASSWORD, EXPENSE_DB_PASSWORD
 ```
 
-Optional environment variable:
-- `POSTGRES_PASSWORD` (defaults to `postgres`)
+### 2. Start the Full Stack with Docker Compose
 
-See [Database & Docker Documentation](docs/database-and-docker.md) for volume details and inspection commands.
-
-### 2. Build & Test with Maven Wrapper
+[`compose.yaml`](compose.yaml) builds all 4 Spring Boot services (`eclipse-temurin:21-jre-alpine`, non-root `appuser`) and starts `postgres:18-alpine` (`postgres-db`), `eureka-service`, `profile-service`, `expense-service`, and `api-gateway` with health checks and Flyway migrations:
 
 ```bash
-./mvnw clean test package
+docker compose up -d --build
+docker compose ps
+```
+
+See [Database & Docker Documentation](docs/database-and-docker.md) for least-privilege DB provisioning, health endpoints, and reset commands.
+
+### 3. Build & Test Locally with Maven Wrapper
+
+```bash
+./mvnw clean verify
 ```
 
 ### 3. API Gateway Endpoints (`http://localhost:8080`)
@@ -100,7 +105,8 @@ See [Database & Docker Documentation](docs/database-and-docker.md) for volume de
 
 ## Documentation Index
 
-- [Architecture & Modules](docs/architecture.md) — System design, module breakdown, dependency management, and current configuration gaps.
+- [Manual Walkthrough](docs/walkthrough.md) — Step-by-step guide to run locally or via Compose, verify Flyway/Actuator, run `./mvnw clean verify`, and test all endpoints.
+- [Architecture & Modules](docs/architecture.md) — System design, module breakdown, dependency management, and component overview.
 - [gRPC Contracts](docs/grpc-contracts.md) — Complete reference for `profile.proto`, `expense.proto`, and `crud/*.proto`.
 - [Database & Docker Setup](docs/database-and-docker.md) — PostgreSQL Compose configuration, `entrypoint.sh` multi-DB provisioning, and Postgres 18 volume layout.
 - [Development History & Roadmap](docs/development-and-roadmap.md) — Git commit history walkthrough, build notes, and next implementation milestones.

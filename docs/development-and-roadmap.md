@@ -48,5 +48,10 @@ This document summarizes how the repository was built (from Git commit history),
 5. **Phase 5: Automated Tests & E2E Verification (Done)**
    - Added 24 automated JUnit 5 tests (`api-gateway`: 6, `profile-service`: 9, `expense-service`: 9) covering JWT parsing/issuance, domain validation, high-precision `BigDecimal` balance math, in-process gRPC servers/exception handlers, and reactive WebFlux security/routing.
    - Verified full 4-service E2E flow (`eureka-service` + `profile-service` + `expense-service` + `api-gateway` + `postgres-db`) through `http://localhost:8080`.
-6. **Phase 6: Production Hardening & Deployment (Next — see [PLAN.md](PLAN.md))**
-   - Add Flyway migrations, Spring Boot Actuator health/metrics, multi-stage Dockerfiles + full-stack `compose.yaml`, least-privilege DB roles, and GitHub Actions CI.
+6. **Phase 6: Production Hardening & Deployment (Done)**
+   - Added [`.env.example`](../.env.example) (tracked) and `.env` (gitignored, generated with `openssl rand -hex 64` for `JWT_SECRET`), plus `application-prod.yml` in `api-gateway`, `profile-service`, and `expense-service` with no fallback secret defaults.
+   - Added **Flyway** (`V1__init_profiles.sql`, `V1__init_expense.sql`) with `ddl-auto: validate` and updated [`entrypoint.sh`](../entrypoint.sh) for password-bearing per-service DB owners.
+   - Added **Spring Boot Actuator** (`/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/actuator/metrics`) across all 4 services and enabled gRPC health checks.
+   - Added multi-stage non-root `Dockerfile`s, [`.dockerignore`](../.dockerignore), full-stack [`compose.yaml`](../compose.yaml), and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+7. **Future Phases (Optional — see [PLAN.md](PLAN.md))**
+   - Cloud IaC (Terraform), Prometheus/Grafana/OpenTelemetry dashboards, and Kubernetes/Helm if scale requires it.

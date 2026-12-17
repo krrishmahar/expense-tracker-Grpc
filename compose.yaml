@@ -1,21 +1,154 @@
 services:
   postgres:
-    image: postgres:alpine
+    image: postgres:18-alpine
     container_name: postgres-db
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     environment:
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-postgres}"
-      POSTGRES_MULTIPLE_DATABASES: "expense_tracker_profile_service, expense_tracker_expense_service"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      PROFILE_DB_NAME: ${PROFILE_DB_NAME:-expense_tracker_profile_service}
+      PROFILE_DB_USER: ${PROFILE_DB_USER:-profile_svc_user}
+      PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?PROFILE_DB_PASSWORD must be set in .env}
+      EXPENSE_DB_NAME: ${EXPENSE_DB_NAME:-expense_tracker_expense_service}
+      EXPENSE_DB_USER: ${EXPENSE_DB_USER:-expense_svc_user}
+      EXPENSE_DB_PASSWORD: ${EXPENSE_DB_PASSWORD:?EXPENSE_DB_PASSWORD must be set in .env}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
     volumes:
       - pg_data:/var/lib/postgresql
       - ./entrypoint.sh:/docker-entrypoint-initdb.d/init-multiple-dbs.sh:ro
+    networks:
+      - expense-net
+
+  eureka-service:
+    build:
+      context: .
+      dockerfile: eureka-service/Dockerfile
+    container_name: eureka-service
+    restart: unless-stopped
+    ports:
+      - "${EUREKA_PORT:-8761}:8761"
+    environment:
+      SERVER_PORT: 8761
+      EUREKA_URL: http://eureka-service:8761/eureka/
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - expense-net
+
+  profile-service:
+    build:
+      context: .
+      dockerfile: profile-service/Dockerfile
+    container_name: profile-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+    ports:
+      - "${PROFILE_HTTP_PORT:-8081}:8081"
+      - "${PROFILE_GRPC_PORT:-9091}:9091"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SERVER_PORT: 8081
+      GRPC_PORT: 9091
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${PROFILE_DB_NAME:-expense_tracker_profile_service}
+      DB_USERNAME: ${PROFILE_DB_USER:-profile_svc_user}
+      DB_PASSWORD: ${PROFILE_DB_PASSWORD:?PROFILE_DB_PASSWORD must be set in .env}
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - expense-net
+
+  expense-service:
+    build:
+      context: .
+      dockerfile: expense-service/Dockerfile
+    container_name: expense-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+    ports:
+      - "${EXPENSE_HTTP_PORT:-8082}:8082"
+      - "${EXPENSE_GRPC_PORT:-9092}:9092"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SERVER_PORT: 8082
+      GRPC_PORT: 9092
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${EXPENSE_DB_NAME:-expense_tracker_expense_service}
+      DB_USERNAME: ${EXPENSE_DB_USER:-expense_svc_user}
+      DB_PASSWORD: ${EXPENSE_DB_PASSWORD:?EXPENSE_DB_PASSWORD must be set in .env}
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - expense-net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: api-gateway
+    restart: unless-stopped
+    depends_on:
+      eureka-service:
+        condition: service_healthy
+      profile-service:
+        condition: service_healthy
+      expense-service:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SERVER_PORT: 8080
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      PROFILE_GRPC_ADDRESS: static://profile-service:9091
+      EXPENSE_GRPC_ADDRESS: static://expense-service:9092
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - expense-net
 
 volumes:
   pg_data:
+
+networks:
+  expense-net:
+    driver: bridge
