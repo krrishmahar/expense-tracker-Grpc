@@ -110,6 +110,7 @@ See [Database & Docker Documentation](docs/database-and-docker.md) for least-pri
 - [gRPC Contracts](docs/grpc-contracts.md) — Complete reference for `profile.proto`, `expense.proto`, and `crud/*.proto`.
 - [Database & Docker Setup](docs/database-and-docker.md) — PostgreSQL Compose configuration, `entrypoint.sh` multi-DB provisioning, and Postgres 18 volume layout.
 - [Development History & Roadmap](docs/development-and-roadmap.md) — Git commit history walkthrough, build notes, and next implementation milestones.
+- [DevOps Implementation Roadmap](docs/PLAN.md) — Current-state DevOps assessment, phased roadmap (Phases A–H), security/resilience gaps, and testing strategy.
 
 ---
 

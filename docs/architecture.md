@@ -93,12 +93,13 @@ Defined in [`pom.xml`](../pom.xml):
 - **POM:** [`eureka-service/pom.xml`](../eureka-service/pom.xml) (`spring-cloud-starter-netflix-eureka-server`, `spring-boot-starter-actuator`, `spring-boot-maven-plugin`)
 - **Entrypoint:** [`EurekaServiceApplication.java`](../eureka-service/src/main/java/com/krrish/expensetracker/eureka_service/EurekaServiceApplication.java) (`@SpringBootApplication` + `@EnableEurekaServer`)
 - **Configuration:** [`eureka-service/src/main/resources/application.yml`](../eureka-service/src/main/resources/application.yml)
-  - `server.port`: `8761`
+  - `server.port`: `${SERVER_PORT:8761}`
   - `spring.application.name`: `eureka-server`
   - `eureka.client.register-with-eureka`: `false`
   - `eureka.client.fetch-registry`: `false`
-  - `eureka.client.service-url.defaultZone`: `http://localhost:8761/eureka/`
+  - `eureka.client.service-url.defaultZone`: `${EUREKA_URL:http://localhost:8761/eureka/}`
   - `eureka.server.wait-time-in-ms-when-sync-empty`: `0`
+  - Actuator probes (`health`, `info`, `metrics`, liveness/readiness)
   - Eureka logging levels set to `OFF`
 
 ### 2. `api-gateway`
@@ -107,8 +108,8 @@ Defined in [`pom.xml`](../pom.xml):
 - **POM:** [`api-gateway/pom.xml`](../api-gateway/pom.xml) (`0.0.1-SNAPSHOT`)
   - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-actuator`, `spring-cloud-starter-netflix-eureka-client`, `springdoc-openapi-starter-webflux-ui`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
 - **Entrypoint:** [`ApiGatewayApplication.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/ApiGatewayApplication.java) (`@ConfigurationPropertiesScan`)
-- **Configuration:** [`api-gateway/src/main/resources/application.yml`](../api-gateway/src/main/resources/application.yml) (`server.port` `8080`, `spring.grpc.client.channels.*`, Eureka registration, `app.jwt.secret`)
-- **Implemented Components:** `SecurityConfig` (`@EnableWebFluxSecurity`), `JwtAuthenticationWebFilter`, `JwtService`, `GrpcStubResolver` (Eureka `grpc-port` metadata + static fallback), `GatewayMapper`, `GatewayExceptionHandler`, `AuthController`, `CategoryGatewayController`, `TransactionGatewayController`, `IncomeGatewayController`, `BalanceGatewayController`, and `OpenApiConfig`.
+- **Configuration:** [`api-gateway/src/main/resources/application.yml`](../api-gateway/src/main/resources/application.yml) & [`application-prod.yml`](../api-gateway/src/main/resources/application-prod.yml) (`server.port` `${SERVER_PORT:8080}`, `spring.grpc.client.channels.*`, Eureka registration, `app.jwt.secret`, Actuator probes)
+- **Implemented Components:** `SecurityConfig` (`@EnableWebFluxSecurity`), `JwtAuthenticationWebFilter`, `JwtService`, `GrpcStubResolver` (Eureka `grpc-port` metadata, round-robin selection, 5s gRPC deadline, static fallback), `GatewayMapper`, `GatewayExceptionHandler`, `AuthController`, `CategoryGatewayController`, `TransactionGatewayController`, `IncomeGatewayController`, `BalanceGatewayController`, and `OpenApiConfig`.
 
 ### 3. `profile-service`
 
@@ -139,5 +140,5 @@ Defined in [`pom.xml`](../pom.xml):
 
 ## Current Status & Remaining Work
 
-Phases 1–6 (foundation alignment, `profile-service`, `expense-service`, `api-gateway` REST-to-gRPC facade, 24 automated JUnit tests, Flyway migrations, Actuator probes, non-root Dockerfiles, full-stack Compose, `.env` hardening, and GitHub Actions CI) are complete and verified. Optional future phases (Kubernetes/Helm, Terraform IaC, OpenTelemetry/Prometheus/Grafana observability) are outlined in [PLAN.md](PLAN.md).
+Phases 1–6 (foundation alignment, `profile-service`, `expense-service`, `api-gateway` REST-to-gRPC facade, 24 automated JUnit tests, Flyway migrations, Actuator probes, non-root Dockerfiles, full-stack Compose, `.env` hardening, baseline GitHub Actions CI, and `qodana.yaml`) are complete and verified. Remaining DevSecOps, resilience, standardized integration/smoke testing, observability, CD/IaC, and optional Kubernetes phases are tracked in [PLAN.md](PLAN.md).
 - **PostgreSQL Host Port Conflict Note:** When running [`compose.yaml`](../compose.yaml), host port `5432` must be free (stop any existing local/Docker PostgreSQL on `5432` or adjust the host port mapping).

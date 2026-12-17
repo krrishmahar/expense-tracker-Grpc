@@ -62,7 +62,7 @@ Source: [`grpc-contracts/src/main/proto/profile.proto`](../grpc-contracts/src/ma
   - `string token = 1`
   - `google.protobuf.Timestamp issuedAt = 2`
   - `google.protobuf.Timestamp expiredAt = 3`
-- **`Profile`** (mirrors planned `ProfileEntity`):
+- **`Profile`** (mirrors `ProfileEntity`):
   - `string profileId = 1`
   - `string fullName = 2`
   - `string email = 3`

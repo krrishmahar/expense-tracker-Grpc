@@ -1,6 +1,6 @@
 # Development History & Roadmap
 
-This document summarizes how the repository was built (from Git commit history), notes current build/configuration nuances, and outlines the remaining work to make the services functional.
+This document summarizes how the repository was built (from Git commit history), notes current build/configuration nuances, and tracks completed milestones alongside remaining DevSecOps and operational work.
 
 ---
 
@@ -16,6 +16,14 @@ This document summarizes how the repository was built (from Git commit history),
 | `7f5cbc9` | 2026-08-03 | Added initial `grpc-java` module configured for Java 25, `os-maven-plugin`, and `protobuf-maven-plugin`, starting with standard gRPC example `.proto` files (`echo`, `hello_streaming`, `helloworld`, `route_guide`). |
 | `a67d22f` | 2026-08-04 | Renamed `grpc-java` to `grpc-contracts`, removed the example `.proto` and JSON files, retained `grpc-protobuf` / `grpc-stub` dependencies without test dependencies, and moved `grpc-bom` (`1.81.0`) and `os-maven-plugin` (`1.7.0`) into root `pom.xml`. |
 | `35a640b` | 2026-08-04 | Removed placeholder `Main.java` and authored the domain `.proto` contracts (`profile.proto`, `expense.proto`, `crud/category.proto`, `crud/transaction.proto`, `crud/income.proto`, `crud/balance.proto`). |
+| `1eeacf1` | 2026-12-15 | Added `README.md`, initial `docs/` architecture & gRPC contract documentation, and executable permissions on `mvnw`/`entrypoint.sh`. |
+| `4f95a0e` | 2026-12-15 | Phase 1: Aligned all module POMs to Java 21, wired `spring-grpc-dependencies:0.11.0`, and fixed `eureka-service`. |
+| `b143018` | 2026-12-15 | Phase 2: Implemented `profile-service` (JPA, BCrypt + JWT security, gRPC `ProfileService`, and REST API). |
+| `e975b20` | 2026-12-15 | Reviewed and fixed `expense-service` foundation and aligned `.proto` monetary/ownership types. |
+| `252f7ee` | 2026-12-15 | Phase 3: Completed `expense-service` (14 gRPC RPCs, 4 REST controllers, `BigDecimal` math, `JOIN FETCH`). |
+| `052be23` | 2026-12-15 | Phases 4–5: Completed `api-gateway` REST-to-gRPC facade and added 24 JUnit 5 tests across gateway, profile, and expense services. |
+| `8158834` | 2026-12-17 | Phase 6: Added Flyway migrations (`V1`), Actuator health/metrics, non-root Dockerfiles, full-stack `compose.yaml`, `application-prod.yml`, `.env.example`, `.github/workflows/ci.yml`, and `docs/walkthrough.md`. |
+| `10894d4` | 2026-12-17 | Added JetBrains Qodana static analysis configuration ([`qodana.yaml`](../qodana.yaml)). |
 
 ---
 
@@ -52,6 +60,7 @@ This document summarizes how the repository was built (from Git commit history),
    - Added [`.env.example`](../.env.example) (tracked) and `.env` (gitignored, generated with `openssl rand -hex 64` for `JWT_SECRET`), plus `application-prod.yml` in `api-gateway`, `profile-service`, and `expense-service` with no fallback secret defaults.
    - Added **Flyway** (`V1__init_profiles.sql`, `V1__init_expense.sql`) with `ddl-auto: validate` and updated [`entrypoint.sh`](../entrypoint.sh) for password-bearing per-service DB owners.
    - Added **Spring Boot Actuator** (`/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/actuator/metrics`) across all 4 services and enabled gRPC health checks.
-   - Added multi-stage non-root `Dockerfile`s, [`.dockerignore`](../.dockerignore), full-stack [`compose.yaml`](../compose.yaml), and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
-7. **Future Phases (Optional — see [PLAN.md](PLAN.md))**
-   - Cloud IaC (Terraform), Prometheus/Grafana/OpenTelemetry dashboards, and Kubernetes/Helm if scale requires it.
+   - Added multi-stage non-root `Dockerfile`s, [`.dockerignore`](../.dockerignore), full-stack [`compose.yaml`](../compose.yaml), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), and [`qodana.yaml`](../qodana.yaml).
+7. **Remaining & Future Phases (see [PLAN.md](PLAN.md))**
+   - **Immediate hardening & CI gates:** POM version/metadata cleanup, graceful shutdown, gateway rate limiting & circuit breaker, JWT key rotation, standardized Testcontainers integration / Buf contract / Compose smoke tests, SAST (CodeQL/SonarQube/Qodana in CI), Trivy container/filesystem/deps scanning, Gitleaks secret detection, Dependabot, and security/audit policies.
+   - **Operational & cloud stages:** Full observability stack (Prometheus/Grafana/OpenTelemetry/Loki), Terraform IaC, continuous delivery & rollback, and optional Kubernetes/Helm.
