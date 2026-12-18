@@ -7,14 +7,14 @@ This repository is a Java 21 / Spring Boot 3.5.16 / Spring Cloud 2025.0.3 micros
 Application implementation and Phase 6 baseline containerization/CI are complete:
 
 - **Completed:** Multi-module Maven reactor, shared Protobuf/gRPC contracts (17 RPCs across `ProfileService` and `ExpenseService`), `profile-service` (REST + gRPC + Flyway + PostgreSQL), `expense-service` (REST + 14 gRPC RPCs + Flyway + PostgreSQL), `api-gateway` (WebFlux REST-to-gRPC facade + JWT edge verification + Eureka `grpc-port` discovery), 24 JUnit 5 unit/slice/WebFlux/in-process gRPC tests, Spring Boot Actuator probes/metrics, non-root multi-stage Dockerfiles, full-stack `compose.yaml`, `.env.example` + `application-prod.yml`, `qodana.yaml`, and baseline GitHub Actions CI (`.github/workflows/ci.yml`).
-- **Current position in roadmap:** **Phase A & B are largely complete; the repository is actively transitioning through Phase C (CI & standardized testing) and Phase G (DevSecOps & runtime resilience) alongside Phase F (Observability).**
-- **Strongest immediate priorities before cloud deployment:**
-  1. Complete **build & runtime resilience standardization** (align module versions `0.0.1-SNAPSHOT` -> `1.0.0-SNAPSHOT`, add graceful shutdown, circuit breakers, and gateway DoS rate limiting).
-  2. Harden **identity & API security** (JWT key rotation with `kid`/multi-key verification, `GET /api/v1/profiles/{email}` ownership enforcement, Swagger prod restriction, CORS/security headers, gRPC TLS outside local Compose).
-  3. Complete **standardized tests & CI security gates** (Testcontainers PostgreSQL integration tests, Compose smoke tests in CI, Buf proto compatibility checks, SAST via CodeQL/SonarQube/Qodana, Trivy container/filesystem/dependency vulnerability scanning, Gitleaks secret detection, Dependabot, SBOM/provenance, and audit/policy checks).
-  4. Expand **observability** (Prometheus scraping, OpenTelemetry tracing, structured JSON logs with correlation IDs, Grafana/Loki/Alertmanager) before Terraform IaC (Phase D), Continuous Delivery (Phase E), and optional Kubernetes (Phase H).
+- **Current position in roadmap:** **Phase A & Phase B are complete (`27` unit/slice/gRPC tests + `2` Testcontainers PostgreSQL ITs passing, `compose.yaml` grace period + Redis ready, and all 4 `Dockerfile` base digests pinned). The next active step is Step 3 (Rate Limiting & Resilience4j in `api-gateway`), followed by Phase C (CI gates/Buf/smoke tests) and Phase G (DevSecOps & JWT rotation).**
+- **Strongest immediate priorities (active `PLAN.md`):**
+  1. Complete **Step 3: runtime resilience & edge rate limiting** in `api-gateway` (plain-Java algorithm validation -> Redis Lua/atomic distributed rate limiting -> Spring Cloud Gateway `RequestRateLimiter`/`KeyResolver`/`429` -> Resilience4j Circuit Breaker, Timeout, Retry, and Bulkhead around `profile-service` and `expense-service` gRPC calls).
+  2. Complete **Phase C CI test & contract gates** (Buf proto compatibility checks, Compose smoke tests, Testcontainers execution in CI).
+  3. Harden **Phase G identity & CI security gates** (JWT key rotation with `kid`/multi-key verification, CORS/security headers, gRPC TLS outside local Compose, SAST via CodeQL/Qodana, Trivy, Gitleaks, Dependabot, and audit/policy checks).
+- **Deferred / Future tracks (moved to [FUTURE_PLAN.md](FUTURE_PLAN.md)):** Full Observability stack (Prometheus/Grafana/OpenTelemetry/Loki — Phase F), Terraform IaC (Phase D), Continuous Delivery & rollback (Phase E), and Kubernetes Networking / Envoy & Istio Service Mesh (Phase H).
 
-The repository should still not jump directly to Kubernetes or complex cloud topologies before CI security gates, resilience controls, integration/smoke tests, and observability are in place.
+Do not jump to Kubernetes, Istio, or complex cloud topologies before rate limiting, Resilience4j, CI security gates, and integration/smoke tests are working reliably.
 
 ## 2. Actual repository architecture
 
@@ -52,7 +52,7 @@ flowchart LR
 | IaC | No Terraform or other infrastructure as code | Repository-wide inspection |
 | Observability | Actuator `health` (liveness/readiness), `info`, `metrics`, and gRPC health enabled; no Prometheus, OpenTelemetry, JSON logs, Loki, or Alertmanager yet | Service `application.yml` files |
 | Tests | 24 JUnit 5 tests (`api-gateway`: 6, `profile-service`: 9, `expense-service`: 9) covering unit, slice, WebFlux, and in-process gRPC; no Testcontainers integration, Buf contract, or CI smoke tests yet | Module `src/test/` directories |
-| Runtime resilience & edge security | 5s gRPC client deadline exists; **no** JWT rotation, circuit breaker, graceful shutdown, gateway rate limiting, gRPC TLS, or audit event logging | Codebase inspection |
+| Runtime resilience & edge security | 5s gRPC client deadline, `server.shutdown: graceful` (`30s`), Dockerfile `exec java`, and orderly `GrpcStubResolver` channel drain exist; **no** JWT rotation, circuit breaker, gateway rate limiting, gRPC TLS, or audit event logging | Codebase inspection |
 
 ## 3. Module inventory
 
@@ -60,9 +60,9 @@ flowchart LR
 |---|---|---|---|---|
 | `expense-tracker-parent` | Reactor/POM library | Java 21 and dependency version management | `pom` | Spring Boot `3.5.16`, Spring Cloud `2025.0.3`, Spring gRPC `0.11.0`, `jjwt 0.12.6`, `springdoc 2.8.5` |
 | `eureka-service` | Deployable service (`1.0.0-SNAPSHOT`) | Eureka registry | Executable JAR | Eureka Server, Actuator |
-| `api-gateway` | Deployable service (`0.0.1-SNAPSHOT`) | Public HTTP entry point, JWT edge validation, REST-to-gRPC facade | Executable JAR | WebFlux gateway, Security, Validation, Actuator, Eureka client, JJWT, Springdoc WebFlux, `grpc-contracts`, Spring gRPC client, test starters |
+| `api-gateway` | Deployable service (`1.0.0-SNAPSHOT`) | Public HTTP entry point, JWT edge validation, REST-to-gRPC facade | Executable JAR | WebFlux gateway, Security, Validation, Actuator, Eureka client, JJWT, Springdoc WebFlux, `grpc-contracts`, Spring gRPC client, test starters |
 | `profile-service` | Deployable service (`1.0.0-SNAPSHOT`) | User registration, login, profile lookup, JWT issuance | Executable JAR | Web, JPA, Security, Validation, Actuator, Flyway, PostgreSQL, JJWT, Eureka, Spring gRPC, Springdoc, test starters |
-| `expense-service` | Deployable service (`0.0.1-SNAPSHOT`) | Categories, transactions, income, balance | Executable JAR | Web, JPA, Security, Validation, Actuator, Flyway, PostgreSQL, JJWT, Eureka, Spring gRPC, Springdoc, test starters |
+| `expense-service` | Deployable service (`1.0.0-SNAPSHOT`) | Categories, transactions, income, balance | Executable JAR | Web, JPA, Security, Validation, Actuator, Flyway, PostgreSQL, JJWT, Eureka, Spring gRPC, Springdoc, test starters |
 | `grpc-contracts` | Shared library (`1.0.0-SNAPSHOT`) | Protobuf schemas and generated Java/gRPC code | JAR | `grpc-protobuf`, `grpc-stub`, `protobuf-java-util`, `protobuf-maven-plugin` |
 
 The `grpc-contracts` module is a shared library. `eureka-service`, `api-gateway`, `profile-service`, and `expense-service` are deployables. The parent POM is not deployed as an application.
@@ -74,7 +74,7 @@ The `grpc-contracts` module is a shared library. `eureka-service`, `api-gateway`
 - Java 21 is standardized in the root POM (`<java.version>21</java.version>`) and Maven modules. (Note: hosts with system `JAVA_HOME` pointing to an older JDK must export `JAVA_HOME` to Java 21 when running `./mvnw`.)
 - Maven Wrapper (`3.9.16`) is configured at the root and in modules.
 - Root [`pom.xml`](../pom.xml) centralizes Spring Boot, Spring Cloud, Spring gRPC, JJWT, Springdoc, gRPC, and Protobuf versions.
-- **Standardized build — mostly complete, with minor drift:** `./mvnw -B clean verify` builds `grpc-contracts` and all 4 deployables consistently, and multi-stage `Dockerfile`s build runnable `eclipse-temurin:21-jre-alpine` images. However, `api-gateway` and `expense-service` remain at `0.0.1-SNAPSHOT` while parent/other modules are `1.0.0-SNAPSHOT`, `api-gateway/pom.xml` has an empty `<name/>` tag, `.mvn/maven.config` is not configured, and `Dockerfile`s pass `-DskipTests` (relying on CI running `./mvnw -B clean verify` separately).
+- **Standardized build — done:** All modules inherit `1.0.0-SNAPSHOT` from [`pom.xml`](../pom.xml), `.mvn/maven.config` standardizes parallel batch/fail-at-end flags (`-T 1C`, `--no-transfer-progress`, `--fail-at-end`), `./mvnw clean verify` builds `grpc-contracts` and all 4 deployables consistently, and multi-stage `Dockerfile`s build runnable `eclipse-temurin:21-jre-alpine` images (`exec java` for direct `SIGTERM` delivery). *(Dockerfiles pass `-DskipTests` because CI runs `./mvnw -B clean verify` prior to image builds.)*
 - `qodana.yaml` exists for local/IDE static analysis, but no Maven quality/audit plugin (Checkstyle, SpotBugs, OWASP Dependency-Check, CycloneDX SBOM) or CI SAST job is wired yet.
 
 ### Application and distributed systems
@@ -84,10 +84,10 @@ The `grpc-contracts` module is a shared library. `eureka-service`, `api-gateway`
 - `api-gateway` exposes public HTTP on `:8080` and translates REST calls to gRPC via `GrpcStubResolver` (Eureka `grpc-port` discovery with round-robin selection and static fallback).
 - `GrpcStubResolver` sets a 5-second gRPC deadline (`withDeadlineAfter(5, TimeUnit.SECONDS)`).
 - Spring Boot Actuator (`/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/actuator/metrics`) and Spring gRPC health checks are enabled.
-- **Missing resilience controls:**
+- **Graceful shutdown & `SIGTERM`:** All 4 deployables use `exec java` in `Dockerfile` `ENTRYPOINT` (so the JVM runs as PID 1 and receives `SIGTERM`), configure `server.shutdown: graceful` with `spring.lifecycle.timeout-per-shutdown-phase: 30s`, and [`GrpcStubResolver.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/grpc/GrpcStubResolver.java) drains `ManagedChannel`s via `shutdown()` + `awaitTermination(5s)` before `shutdownNow()`.
+- **Remaining resilience controls:**
   - **No circuit breaker** (no Resilience4j / Spring Cloud CircuitBreaker around gRPC calls or fallback/bulkhead policies).
   - **No retry / idempotency policy** for transient gRPC failures.
-  - **No graceful shutdown:** `server.shutdown: graceful` and `spring.lifecycle.timeout-per-shutdown-phase` are not configured in any `application*.yml`, and `GrpcStubResolver.destroy()` calls `ManagedChannel::shutdownNow` rather than `shutdown()` + `awaitTermination()`.
   - **Plaintext gRPC:** `api-gateway` uses `negotiation-type: plaintext`; gRPC TLS is not configured for deployed environments.
 
 ### Security
@@ -185,17 +185,17 @@ Eureka remains useful for local/Compose and VM-based deployments, but platform-n
 | P0 | **Resolved** | Containerization & baseline CI | 4 non-root `Dockerfile`s, [`compose.yaml`](../compose.yaml), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Builds and packages consistently | Expand CI with tests, scans, and smoke checks |
 | P0 | **Open** | No rate limiting against DoS | [`api-gateway/pom.xml`](../api-gateway/pom.xml), [`SecurityConfig.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/config/SecurityConfig.java) | Public endpoints (`/auth/login`, `/register`, APIs) exposed to brute-force & DoS | Add gateway rate limiting (`RequestRateLimiter`/Bucket4j) + body size limits |
 | P0 | **Open** | No JWT signing key rotation | `JwtService` in gateway, profile, and expense | Compromised key or key rollover invalidates all active tokens with no grace window | Add `kid` header + dual/multi-key verification list (or asymmetric JWKS) |
-| P0 | **Open** | Swagger/OpenAPI exposed publicly (`permitAll`) | `SecurityConfig` in all 3 HTTP services | Exposes full API schema publicly in production | Disable or authenticate `/swagger-ui/**` and `/v3/api-docs/**` in `prod` |
+| P0 | **Resolved** | Swagger/OpenAPI restricted in `prod` | `application-prod.yml` & `SecurityConfig` in all 3 HTTP services | `/swagger-ui/**` & `/v3/api-docs/**` disabled and non-public when `springdoc.swagger-ui.enabled=false` | Keep disabled in `prod` |
 | P0 | **Open** | No SAST, Trivy, or secret scanning in CI | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`qodana.yaml` exists only locally) | Vulnerable dependencies, container CVEs, code flaws, or leaked secrets can merge | Add Trivy (image + fs + deps), Gitleaks, CodeQL/SonarQube/Qodana, Dependabot |
-| P1 | **Open** | No circuit breaker or graceful shutdown | [`GrpcStubResolver.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/grpc/GrpcStubResolver.java), `application*.yml` | Cascading failures when downstream gRPC stalls; dropped in-flight requests on restart | Add Resilience4j circuit breakers, `server.shutdown: graceful`, and graceful gRPC channel drain |
-| P1 | **Partial** | Standardized test gaps (unit/slice/gRPC done; integration/smoke/contract missing) | 24 tests in `src/test/`; no Testcontainers, Buf, or Compose smoke job | Real Postgres/Flyway regressions, proto breaks, or broken Docker wiring can slip into `main` | Add Testcontainers Postgres integration tests, Buf breaking check, and CI Compose smoke tests |
-| P1 | **Partial** | Standardized build minor drift | `api-gateway` & `expense-service` at `0.0.1-SNAPSHOT`, empty `<name/>` in `api-gateway/pom.xml` | Inconsistent artifact versions and blank reactor name | Align all modules to `1.0.0-SNAPSHOT`, set `<name>`, add `.mvn/maven.config` |
-| P1 | **Open** | Plaintext internal gRPC & `GET /profiles/{email}` enumeration | [`api-gateway/application.yml`](../api-gateway/src/main/resources/application.yml), [`ProfileController.java`](../profile-service/src/main/java/com/krrish/expensetracker/profile_service/controller/ProfileController.java) | Unencrypted internal gRPC; direct profile lookup lacks ownership check | Enable gRPC TLS outside local dev; restrict `/{email}` to owner or internal-only |
+| P1 | **Open** | No circuit breaker | [`GrpcStubResolver.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/grpc/GrpcStubResolver.java) | Cascading failures when downstream gRPC stalls | Add Resilience4j circuit breakers around gateway gRPC calls |
+| P1 | **Partial** | Standardized test gaps (unit/slice/gRPC + Testcontainers ITs done; Buf/Compose smoke missing) | 27 unit/slice/gRPC tests + 2 Testcontainers ITs (`ProfileRepositoryIT`, `ExpenseRepositoryIT`) | Proto breaking changes or broken Compose CI wiring could still slip into `main` | Wire Buf breaking check and CI Compose smoke tests |
+| P1 | **Resolved** | Standardized build & graceful shutdown | All modules `1.0.0-SNAPSHOT`, `.mvn/maven.config`, `@sha256` pinned Dockerfiles (`exec java`), `server.shutdown: graceful`, `stop_grace_period: 45s` | Reproducible reactor build and clean `SIGTERM` request draining | Maintain as integration/security steps are added |
+| P1 | **Partial** | Plaintext internal gRPC (`GET /profiles/{email}` ownership fixed) | [`api-gateway/application.yml`](../api-gateway/src/main/resources/application.yml), [`ProfileController.java`](../profile-service/src/main/java/com/krrish/expensetracker/profile_service/controller/ProfileController.java) | Ownership check now enforces `403` on `/profiles/{email}`; internal gRPC remains plaintext | Enable gRPC TLS outside local dev |
 | P1 | **Open** | Missing audit checks, security policies, and CORS/headers | Repo-wide inspection | No security event audit trail, license/vuln policy, or `SECURITY.md` | Add security/audit logging, dependency/license gate, CORS & security headers, `SECURITY.md` |
 | P1 | **Open** | Observability limited to Actuator probes & basic metrics | `application.yml` files | No distributed traces, Prometheus scrape, JSON correlation logs, or alerts | Add `micrometer-registry-prometheus`, OpenTelemetry, JSON logs + trace IDs, Grafana/Loki |
 | P2 | **Open** | No SBOM, image signing/provenance, or artifact publishing | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Software supply chain not verifiable | Generate CycloneDX/Syft SBOM, provenance, and Cosign signatures on release images |
 | P2 | **Open** | No backup/restore or CD/rollback pipeline | [`compose.yaml`](../compose.yaml) | Data loss risk and manual deployments | Add tested DB backup/restore runbook and CD promotion/rollback |
-| P3 | **Open** | Terraform IaC and Kubernetes/Helm not present | Repo-wide inspection | Appropriate to defer until CI, DevSecOps, and observability gates pass | Adopt Terraform (Phase D) then Kubernetes (Phase H) only if justified |
+| P3 | **Future** | Observability stack, Terraform IaC, CD, and Kubernetes/Istio | Repo-wide inspection | Deferred until active rate limiting, Resilience4j, CI, and DevSecOps gates pass | Tracked in [FUTURE_PLAN.md](FUTURE_PLAN.md) |
 
 ## 7. Recommended target architecture
 
@@ -226,47 +226,75 @@ The target for this project is a small, independently deployable microservices p
 | Qodana + CodeQL / SonarQube | SAST & code quality | Semgrep alone | `qodana.yaml` present; wire Qodana + CodeQL (or SonarQube) in CI |
 | Trivy | Primary container, secondary fs/repo & dependency CVE/misconfig scan | Grype / OWASP Dependency-Check | Adopt Trivy in CI as primary scanner (plus Dependabot) |
 | Gitleaks | Secret detection | TruffleHog | Adopt Gitleaks in CI + pre-commit |
-| OpenTelemetry + Prometheus/Grafana | Tracing, metrics, dashboards | Micrometer-only | Adopt after CI & DevSecOps gates |
-| Terraform | Cloud IaC | Pulumi / manual setup | Adopt in Phase D |
-| Kubernetes + Helm + Argo CD | Future orchestration & GitOps | ECS / Docker Compose VM | Future only (Phase H) after scale/operations need |
+| OpenTelemetry + Prometheus/Grafana | Tracing, metrics, dashboards | Micrometer-only | Basic Actuator `/actuator/metrics` active now; full stack deferred to [FUTURE_PLAN.md](FUTURE_PLAN.md) |
+| Terraform | Cloud IaC | Pulumi / manual setup | Deferred to [FUTURE_PLAN.md](FUTURE_PLAN.md) (Phase D) |
+| Kubernetes + Helm + Argo CD / Istio | Future orchestration, networking & mesh | ECS / Docker Compose VM | Deferred to [FUTURE_PLAN.md](FUTURE_PLAN.md) (Phase H) after scale/operations need |
 
 ## 9. Complete phased roadmap
 
-### Phase A — Development and build standardization (`Mostly Done — ~80%`)
+### Phase A — Development and build standardization (`Done — 100%`)
 
-**Priority:** P0/P1. **Remaining effort:** 4–8 engineering hours.
+**Priority:** P0/P1. **Remaining effort:** 0h (next up: Step 3 Rate Limiting & Resilience4j below).
 
 Completed:
 
 - [x] Java 21 standardized across root and module POMs; Maven Wrapper (`3.9.16`) verified.
+- [x] Module versions unified to `1.0.0-SNAPSHOT`, `<name>api-gateway</name>` set, and `.mvn/maven.config` added.
+- [x] **Graceful shutdown** configured (`server.shutdown: graceful`, `spring.lifecycle.timeout-per-shutdown-phase: 30s`, and orderly `ManagedChannel.shutdown()`/`awaitTermination` in `GrpcStubResolver`).
 - [x] Root POM centralizes BOMs (`spring-cloud-dependencies`, `spring-grpc-dependencies`, `jjwt`, `springdoc`).
-- [x] Unit, slice, WebFlux, and in-process gRPC tests added (`24` JUnit 5 tests across 3 services).
+- [x] Unit, slice, WebFlux, and in-process gRPC tests added (`27` JUnit 5 tests across 3 services, including `ProfileControllerTest`).
+- [x] Testcontainers PostgreSQL 18 integration tests added (`ProfileRepositoryIT`, `ExpenseRepositoryIT` via `maven-failsafe-plugin`, passing `./mvnw -B verify`).
 - [x] Flyway dependencies and `V1` migrations added; `hibernate.ddl-auto` set to `validate`.
 - [x] Environment variables externalized with `application-prod.yml` failing fast when secrets are absent.
+- [x] Ownership check enforced on `GET /api/v1/profiles/{email}` (`403 Forbidden`) and Swagger/OpenAPI disabled & non-public in `prod`.
 - [x] Local startup, ports, Flyway, and E2E walkthrough documented (`README.md`, `docs/*`).
 
-Remaining:
+### Phase B — Containerization (`Done — 100%`)
 
-- [ ] Align module versions (`api-gateway` and `expense-service` from `0.0.1-SNAPSHOT` to `1.0.0-SNAPSHOT`), set `<name>api-gateway</name>` in `api-gateway/pom.xml`, and add `.mvn/maven.config`.
-- [ ] Add **graceful shutdown** (`server.shutdown: graceful`, `spring.lifecycle.timeout-per-shutdown-phase: 30s`, and orderly `ManagedChannel.shutdown()`/`awaitTermination` in `GrpcStubResolver`).
-- [ ] Add Testcontainers PostgreSQL integration tests (validating Flyway + JPA queries against real Postgres).
-- [ ] Enforce ownership check on `GET /api/v1/profiles/{email}` and restrict Swagger/OpenAPI exposure in `prod`.
-
-### Phase B — Containerization (`Done — ~95%`)
-
-**Priority:** P0. **Remaining effort:** 1–2 engineering hours.
+**Priority:** P0. **Remaining effort:** 0h.
 
 Completed:
 
-- [x] Multi-stage Dockerfiles (`maven:3.9-eclipse-temurin-21` -> `eclipse-temurin:21-jre-alpine`) for all 4 deployables.
+- [x] Multi-stage Dockerfiles (`maven:3.9-eclipse-temurin-21` -> `eclipse-temurin:21-jre-alpine`) for all 4 deployables with `exec java` `ENTRYPOINT` for direct `SIGTERM` delivery and `@sha256` pinned base image digests.
 - [x] Non-root container user (`appuser:appgroup`) and container JVM ergonomics (`-XX:MaxRAMPercentage=75.0`).
 - [x] Actuator readiness/liveness health endpoints and Docker Compose health checks (`service_healthy`).
-- [x] Full-stack `compose.yaml` (Postgres + Eureka + Profile + Expense + Gateway) with named `pg_data` volume.
+- [x] Full-stack `compose.yaml` (Postgres + Redis + Eureka + Profile + Expense + Gateway) with named `pg_data` volume and `stop_grace_period: 45s` on all 4 Java services.
 - [x] `.dockerignore` excluding `.git`, `.env*`, `target/`, IDE/docs files.
 
-Remaining:
+### Active Execution Plan (Step 3: Apply Rate Limiting & Resilience4j in Project)
 
-- [ ] Pin base image digests or immutable release tags and ensure `ENTRYPOINT` uses `exec java ...` so `SIGTERM` reaches the JVM directly for graceful shutdown.
+**Context from codebase inspection:** `api-gateway` currently has **no** Redis dependency, **no** rate limiter (`RequestRateLimiter` / Bucket4j), and **no** Resilience4j dependency or wrappers. All endpoints (`/api/v1/auth/**`, `/api/v1/profiles/me`, `/api/v1/categories/**`, `/api/v1/transactions/**`, `/api/v1/income/**`, `/api/v1/balance/**`) are implemented as WebFlux `@RestController`s calling [`GatewayMapper.callGrpc`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/service/GatewayMapper.java#L35-L37) -> [`GrpcStubResolver`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/grpc/GrpcStubResolver.java) (`5s` gRPC deadline, `Schedulers.boundedElastic()`).
+
+#### Stage 1 — Core Algorithms in Plain Java (Counters, Refill, Time & Concurrency)
+- [ ] Implement standalone plain-Java prototypes + JUnit 5 concurrency tests (`ExecutorService` + `CountDownLatch`) for:
+  - **Fixed Window Counter:** Map/slot keyed by `windowEpoch = clock.millis() / windowSizeMs`, atomic counter (`AtomicInteger` / `ConcurrentHashMap.compute`), handling boundary burst edge cases and stale window cleanup.
+  - **Token Bucket:** `capacity`, `refillTokensPerSecond`, `tokens` + `lastRefillNanos` using monotonic `System.nanoTime()` (not wall-clock `System.currentTimeMillis()`), fractional refill clamping to `capacity`, and thread-safe updates via `synchronized` / `ReentrantLock` or CAS `AtomicReference`.
+- [ ] Verify thread safety, zero negative token drift, and deterministic behavior with an injectable time source (`LongSupplier nanoClock`) before moving to Redis.
+
+#### Stage 2 — Distributed Redis Rate Limiting (TTL, INCR, ZSET, Lua & Atomic State)
+- [ ] Add `spring-boot-starter-data-redis-reactive` to [`api-gateway/pom.xml`](../api-gateway/pom.xml) and Redis service to [`compose.yaml`](../compose.yaml).
+- [ ] Implement and compare Redis primitives across keys (`rl:ip:<ip>:<route>` and `rl:user:<email>:<route>`):
+  - **Fixed Window (`INCR` + `PEXPIRE`/`TTL`):** Use atomic Lua script (avoiding the non-atomic `INCR` + separate `EXPIRE` crash race where a key persists forever without TTL).
+  - **Sliding Window Log (`ZSET`):** `ZREMRANGEBYSCORE` (evict expired timestamps) -> `ZCARD` -> `ZADD` -> `PEXPIRE` inside an atomic Lua script for burst-free precision.
+  - **Distributed Token Bucket (Hash + Lua):** Store `tokens` and `timestamp` in Redis with `TIME` or client-supplied epoch/micros and `PEXPIRE` so multiple `api-gateway` instances share atomic state with zero race conditions.
+- [ ] Define **per-IP** limits (unauthenticated `/api/v1/auth/login`, `/api/v1/auth/register` brute-force protection) and **per-user** limits (authenticated JWT principal `Authentication.getName()` on `/api/v1/**`).
+
+#### Stage 3 — Integrate Spring Cloud Gateway (`RequestRateLimiter`, `KeyResolver`, `429` & Multi-Instance Test)
+- [ ] Configure `RedisRateLimiter` (Spring Cloud Gateway's token-bucket Lua implementation) and custom `KeyResolver` beans:
+  - `ipKeyResolver` (`X-Forwarded-For` / `RemoteAddress`) for `/api/v1/auth/**` (stricter `replenishRate`/`burstCapacity`).
+  - `userOrIpKeyResolver` (authenticated `Principal.getName()` after `JwtAuthenticationWebFilter`, falling back to IP) for `/api/v1/categories/**`, `/transactions/**`, `/income/**`, `/balance/**`, `/profiles/me`.
+- [ ] **Architectural bridge for WebFlux `@RestController`s:** Because `api-gateway` currently serves routes via `@RestController`s rather than YAML `spring.cloud.gateway.routes` proxies, either wire a `WebFilter` (ordered after `JwtAuthenticationWebFilter`) invoking `RedisRateLimiter.isAllowed(routeId, key)` or route traffic through Gateway filter chains—returning HTTP `429 Too Many Requests` with `Retry-After` / `X-RateLimit-Remaining` headers and `GatewayExceptionHandler.ApiError` JSON body.
+- [ ] **Multi-instance verification:** Scale `api-gateway` to 2+ instances in Compose (on distinct host ports or behind a local round-robin proxy) sharing one Redis instance, and confirm combined traffic hits the global `429` limit rather than `N × limit`.
+
+#### Stage 4 — Resilience4j Around gRPC (`CircuitBreaker`, `TimeLimiter`, `Retry`, `Bulkhead`)
+- [ ] Add `spring-cloud-starter-circuitbreaker-reactor-resilience4j` (or `resilience4j-spring-boot3` + `resilience4j-reactor` + `resilience4j-micrometer`) to [`api-gateway/pom.xml`](../api-gateway/pom.xml).
+- [ ] Wrap `profile-service` and `expense-service` gRPC calls cleanly in [`GatewayMapper`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/service/GatewayMapper.java) with separate named instances (`profileService`, `expenseService`), implementing and verifying each resilience pattern **separately first**:
+  1. **Circuit Breaker:** Sliding window (`COUNT_BASED` / `TIME_BASED`), failure-rate & slow-call thresholds, `waitDurationInOpenState`, `permittedNumberOfCallsInHalfOpenState`, and ignoring client `4xx` gRPC codes (`INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `PERMISSION_DENIED`, `UNAUTHENTICATED`) so bad user input never trips the breaker! Only infrastructure failures (`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL`, `UNKNOWN`) count as failures.
+  2. **Timeout (`TimeLimiter`):** Align `TimeLimiter` timeout (`<= 5s` or slightly above `GrpcStubResolver`'s `5s` deadline, e.g. `5.5s`) so Resilience4j and gRPC deadlines do not conflict unpredictably.
+  3. **Retry:** Apply **only** to idempotent read RPCs (`GET /categories`, `GET /transactions`, `GET /balance`, `GET /income`, `GET /profiles/me`) on transient `UNAVAILABLE`—**never** retry non-idempotent writes (`createTransaction`, `addIncome`, `register`) without idempotency keys.
+  4. **Bulkhead:** Semaphore/reactive bulkhead isolating `expense-service` failures from starving `profile-service` (auth/login) on `Schedulers.boundedElastic()`.
+- [ ] Map `CallNotPermittedException` -> HTTP `503 Service Unavailable`, `BulkheadFullException` -> `429`/`503`, and `TimeoutException` -> `504 Gateway Timeout` in [`GatewayExceptionHandler.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/exception/GatewayExceptionHandler.java).
+- [ ] **Failure simulation & observation:** Stop or throttle `expense-service` in Compose (or run `WebTestClient` + WireMock/in-process fault tests), send bursts of requests, and observe live transitions `CLOSED -> OPEN -> HALF_OPEN -> CLOSED` via `/actuator/health`, `/actuator/metrics/resilience4j.*`, and logs while confirming `profile-service` login remains healthy.
 
 ### Phase C — CI & Standardized Testing (`In Progress — ~35%`)
 
@@ -287,42 +315,11 @@ Remaining:
 - [ ] Add **CI security & audit gates** (SAST, Trivy primary/secondary/deps/container scanning, Gitleaks secret detection, Dependabot — detailed in Phase G).
 - [ ] Publish JUnit/Surefire/Failsafe test reports and SBOM/provenance artifacts; configure branch protection on `main`.
 
-### Phase D — Infrastructure as Code (`Not Started — 0%`)
+### Deferred / Future Phases (Moved to [`FUTURE_PLAN.md`](FUTURE_PLAN.md))
 
-**Priority:** P1/P2. **Effort:** 20–40 engineering hours. **Should have**
+Phases **D (Terraform IaC)**, **E (Continuous Delivery & Rollback)**, **F (Full Observability Stack — Prometheus, Grafana, OpenTelemetry, Loki)**, and **H (Kubernetes Networking, Envoy & Istio Service Mesh)** have been moved to [FUTURE_PLAN.md](FUTURE_PLAN.md) so this roadmap stays focused on immediate application resilience, testing, and DevSecOps gates.
 
-Tasks:
-
-- [ ] Decide target cloud and deployment unit (single EC2/VM Compose vs AWS ECS Fargate) before writing Terraform modules.
-- [ ] Define VPC, public/private subnets, routing, security groups, load balancer, application compute, managed PostgreSQL, DNS, and ACM TLS certificates.
-- [ ] Store secrets in AWS Secrets Manager / SSM Parameter Store; configure remote state locking (S3 + DynamoDB or equivalent).
-- [ ] Add Checkov IaC scanning in CI and document destroy/recreate & state recovery.
-
-### Phase E — Continuous delivery (`Not Started — 0%`)
-
-**Priority:** P1/P2. **Effort:** 10–20 engineering hours. **Should have**
-
-Tasks:
-
-- [ ] Define `dev`, `staging`, and `prod` environments with immutable OCI tags/digests and GitHub OIDC authentication.
-- [ ] Run Flyway migrations as a backward-compatible, pre-backup-protected release step.
-- [ ] Gate promotion on Actuator readiness + HTTP/gRPC smoke tests and implement automated rollback on failure.
-
-### Phase F — Observability (`Started — ~20%`)
-
-**Priority:** P1 (core metrics P0 in prod). **Remaining effort:** 14–20 engineering hours.
-
-Completed:
-
-- [x] Spring Boot Actuator `health` (`livenessstate`, `readinessstate`), `info`, and `metrics` exposed on all 4 services.
-- [x] Spring gRPC health service enabled on `profile-service` and `expense-service`.
-
-Remaining:
-
-- [ ] Add `micrometer-registry-prometheus` (`/actuator/prometheus`) and export JVM, HTTP, HikariCP, JPA, Eureka, Resilience4j, and gRPC metrics.
-- [ ] Add Micrometer Tracing / OpenTelemetry context propagation across WebFlux -> gRPC -> JDBC.
-- [ ] Emit structured JSON logs with service name, `traceId`, `spanId`, `requestId`, route, status, and duration (no raw JWTs/passwords).
-- [ ] Add Prometheus + Grafana dashboards, Loki (after JSON log schema is finalized), and Alertmanager rules.
+*(Note: Basic Spring Boot Actuator `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/actuator/metrics`, and gRPC health checks are already enabled across all 4 services.)*
 
 ### Phase G — DevSecOps, Resilience & Audit Policies (`Started — ~15%`)
 
@@ -331,6 +328,7 @@ Remaining:
 Completed:
 
 - [x] `application-prod.yml` (no JWT/DB secret fallbacks), `.env.example`, least-privilege DB owners (`entrypoint.sh`), BCrypt password hashing, non-root Dockerfiles.
+- [x] **Graceful shutdown & `SIGTERM`:** `exec java` `ENTRYPOINT`, `server.shutdown: graceful`, `timeout-per-shutdown-phase: 30s`, and orderly gRPC channel drain in `GrpcStubResolver`.
 - [x] Local Qodana config (`qodana.yaml` targeting `jetbrains/qodana-jvm-community:2026.3`, JDK 21).
 
 Remaining:
@@ -338,7 +336,6 @@ Remaining:
 - [ ] **JWT key rotation:** Support `kid` header + list of active/previous verification keys in `JwtProperties`/`JwtService` (or asymmetric RS256/EdDSA with JWKS) so keys rotate cleanly with zero downtime.
 - [ ] **Rate limiting against DoS:** Add `api-gateway` rate limiting (Spring Cloud Gateway `RequestRateLimiter` or Bucket4j per IP/user, stricter on `/api/v1/auth/login` and `/register`) plus request body/header size caps.
 - [ ] **Circuit breaker & bulkhead:** Integrate Resilience4j (`spring-cloud-starter-circuitbreaker-reactor-resilience4j`) in `api-gateway` around `profile-service` and `expense-service` gRPC calls with bounded timeouts/retries and clean `503` mapping.
-- [ ] **Graceful shutdown:** Enable `server.shutdown: graceful` and orderly gRPC channel/server termination across all services.
 - [ ] **SAST:** Wire **CodeQL** (`.github/workflows/codeql.yml`) and **Qodana** / **SonarQube** in CI with quality gates.
 - [ ] **Trivy (Primary, Secondary & Dependencies):**
   - *Primary:* Trivy container image scan on all 4 built images (block `CRITICAL`/`HIGH` unfixed/fixable CVEs per policy).
@@ -348,15 +345,7 @@ Remaining:
 - [ ] **Config & policies:** Add `SECURITY.md`, branch protection rules, CORS allowlist + security headers at `api-gateway`, restrict Swagger UI in `prod`, enforce gRPC TLS outside local Compose, and define vulnerability severity SLA & exception policy.
 - [ ] **Audit checks:** Enable dependency/license audit checks in CI, add Spring Data JPA / security audit logging (auth failures, token errors, mutations with actor & timestamp without sensitive payloads), and audit exposed Actuator/Swagger endpoints.
 
-### Phase H — Orchestration and scaling (`Not Started — Future, 0%`)
-
-**Priority:** P2/P3. **Effort:** 30–60 engineering hours. **Future**
-
-Tasks:
-
-- [ ] Adopt Kubernetes + Helm only after application CI, DevSecOps, observability, and cloud IaC are stable.
-- [ ] Define Deployments, Services, Ingress, NetworkPolicies, PodDisruptionBudgets, resource requests/limits, and metric-driven HPA.
-- [ ] Replace Eureka with Kubernetes DNS/Services (or explicitly justify retaining it) and consider Argo CD once Helm promotion matures.
+*(Future orchestration, Kubernetes Networking, Envoy/Istio Service Mesh, Terraform IaC, CD, and full Prometheus/Grafana observability tracks live in [`FUTURE_PLAN.md`](FUTURE_PLAN.md).)*
 
 ## 10. Prioritized task breakdown (Current & Remaining)
 
@@ -364,44 +353,39 @@ Tasks:
 |---|---|---|---|---|---|---|
 | 1 | Implement `profile-service`, `expense-service`, `api-gateway`, and 24 unit/slice/gRPC tests | **Done** | Must | P0 | 0h | — |
 | 2 | Add Flyway migrations, Actuator probes, `application-prod.yml`, Dockerfiles, Compose, baseline CI | **Done** | Must | P0 | 0h | 1 |
-| 3 | Standardize POM versions (`1.0.0-SNAPSHOT`), `<name>`, `.mvn/maven.config`, `exec java` entrypoint, and **graceful shutdown** | **Partial** | Must | P0 | 3–4h | 2 |
-| 4 | Harden `api-gateway`: **DoS rate limiting**, **Resilience4j circuit breakers**, CORS/security headers, Swagger prod lock-down | **Remaining** | Must | P0 | 6–10h | 3 |
-| 5 | Implement **JWT key rotation** (`kid` + multi-key verification) and `GET /profiles/{email}` ownership guard | **Remaining** | Must | P0 | 4–6h | 1 |
-| 6 | Add **standardized tests** in CI: Testcontainers Postgres integration tests, Buf proto checks, Compose smoke tests | **Partial** | Must | P0 | 6–10h | 2, 3 |
-| 7 | Add **DevSecOps CI gates**: **Trivy** (container/fs/deps), **SAST** (CodeQL / SonarQube / Qodana), **Gitleaks**, Dependabot, **audit & license checks**, `SECURITY.md` | **Partial** | Must | P0/P1 | 6–10h | 2, 6 |
-| 8 | Add gRPC TLS outside local Compose and security/JPA audit logging | **Remaining** | Should | P1 | 4–8h | 4, 5 |
-| 9 | Add **observability stack**: Prometheus, OpenTelemetry tracing, structured JSON logs + correlation IDs, Grafana/Loki/Alertmanager | **Partial** | Should | P1 | 14–20h | 3, 6 |
-| 10 | Add **Terraform IaC** (Phase D) + Checkov + managed Postgres/secrets | **Remaining** | Should | P1/P2 | 20–40h | 7, 9 |
-| 11 | Add **Continuous Delivery & rollback** (Phase E) + SBOM/Cosign image signing | **Remaining** | Should | P1/P2 | 10–20h | 7, 10 |
-| 12 | Evaluate **Kubernetes / Helm / Argo CD** (Phase H) | **Remaining** | Future | P3 | 30–60h | 9–11 and scale need |
+| 3 | Standardize POM versions (`1.0.0-SNAPSHOT`), `<name>`, `.mvn/maven.config`, `exec java` entrypoint, and **graceful shutdown** | **Done** | Must | P0 | 0h | 2 |
+| 4 | Harden `api-gateway`: **Plain-Java -> Redis -> Gateway Rate Limiting** & **Resilience4j** (Circuit Breaker, Timeout, Retry, Bulkhead) | **Next (Step 3)** | Must | P0 | 8–12h | 3 |
+| 5 | Finish Phase A/B polish: Testcontainers Postgres tests, `/profiles/{email}` ownership, Swagger prod lock-down, Compose `stop_grace_period` & Redis, Dockerfile `@sha256` digests | **Done** | Must | P0 | 0h | 2, 3 |
+| 6 | Implement **JWT key rotation** (`kid` + multi-key verification) | **Remaining** | Must | P0 | 4–6h | 1 |
+| 7 | Add **standardized tests** in CI: Buf proto checks, Compose smoke tests, multi-instance rate-limit & Resilience4j chaos tests | **Partial** | Must | P0 | 6–8h | 4, 5 |
+| 8 | Add **DevSecOps CI gates**: **Trivy** (container/fs/deps), **SAST** (CodeQL / SonarQube / Qodana), **Gitleaks**, Dependabot, **audit & license checks**, `SECURITY.md` | **Partial** | Must | P0/P1 | 6–10h | 2, 7 |
+| 9 | Add gRPC TLS outside local Compose and security/JPA audit logging | **Remaining** | Should | P1 | 4–8h | 4, 6 |
+| 10+ | **Future tracks** (Observability Prometheus/Grafana/OTel, Terraform IaC, CD/Rollback, Kubernetes Networking & Envoy/Istio) | **Deferred** | Should/Future | P1–P3 | See `FUTURE_PLAN.md` | 4–9 |
 
-## 11. Dependencies and sequencing
+## 11. Active dependencies and sequencing
 
 ```mermaid
 flowchart LR
     Done[Phases 1-6 Done:<br/>Services, Flyway, Docker, Basic CI] --> BuildStd[Build Cleanup &<br/>Graceful Shutdown]
-    BuildStd --> Resilience[Rate Limit, Circuit Breaker,<br/>JWT Rotation]
-    Done --> Tests[Testcontainers, Buf,<br/>Compose Smoke Tests]
-    Tests --> SecurityGates[Trivy, SAST, Gitleaks,<br/>Audit & Policies]
-    Resilience --> SecurityGates
-    BuildStd --> Observability[Prometheus, OTel,<br/>JSON Logs, Grafana]
-    SecurityGates --> IaC[Terraform IaC]
-    Observability --> IaC
-    IaC --> CD[Continuous Delivery & Rollback]
-    CD --> Kubernetes[Future Kubernetes Decision]
+    BuildStd --> Step3RL[Step 3: Plain Java -> Redis -><br/>Gateway RequestRateLimiter]
+    BuildStd --> Step3R4J[Step 3: Resilience4j<br/>CB, Timeout, Retry, Bulkhead]
+    Step3RL --> SecurityGates[JWT Rotation, Trivy,<br/>SAST, Gitleaks, Audits]
+    Step3R4J --> SecurityGates
+    Done --> Tests[Testcontainers, Buf,<br/>Compose Smoke & Chaos Tests]
+    Tests --> SecurityGates
+    SecurityGates --> FuturePlan[FUTURE_PLAN.md:<br/>Prometheus/Grafana -> Terraform -><br/>CD -> K8s Networking & Istio]
 ```
 
-## 12. Estimated remaining effort and timeline
+## 12. Estimated remaining effort and timeline (Active Scope)
 
 Assuming focused work of ~8–12 engineering hours per week:
 
 | Stage | Remaining active effort | Suggested calendar time |
 |---|---:|---|
-| Build cleanup, graceful shutdown, rate limit, circuit breaker, JWT rotation | 13–20h | 2 weeks |
-| Standardized integration/contract/smoke tests + CI DevSecOps gates (Trivy, SAST, Gitleaks, audits) | 12–20h | 2 weeks |
-| Full observability stack (Prometheus, OTel, JSON logs, Grafana/Loki) + gRPC TLS | 18–28h | 2–3 weeks |
-| Cloud Deployment, Terraform IaC, and Continuous Delivery + rollback | 30–60h | 3–5 weeks |
-| Kubernetes / Helm / Argo CD (future, optional) | 30–60h | 3–6 weeks, future |
+| Step 3: Rate limiting (Java -> Redis -> Gateway) + Resilience4j | 8–12h | 1–1.5 weeks |
+| JWT rotation + Standardized integration/contract/smoke tests + CI DevSecOps gates | 16–24h | 2–2.5 weeks |
+| gRPC TLS & security/JPA audit logging | 4–8h | 0.5–1 week |
+| Deferred tracks (Observability, Terraform IaC, CD, K8s Networking, Envoy/Istio) | See [`FUTURE_PLAN.md`](FUTURE_PLAN.md) | After active scope |
 
 ## 13. Learning objectives
 
@@ -431,27 +415,26 @@ Assuming focused work of ~8–12 engineering hours per week:
 
 - [x] Every deployable has a reproducible build and explicit Java 21 runtime.
 - [x] No hard-coded production secret or database password remains (`application-prod.yml`).
-- [x] Profile, expense, and gateway behavior has unit/slice/WebFlux/gRPC test coverage (24 tests).
+- [x] Profile, expense, and gateway behavior has unit/slice/WebFlux/gRPC test coverage (27 tests) + Testcontainers Postgres integration tests (2 ITs).
 - [x] Each deployable has Actuator liveness/readiness and metrics; domain services expose gRPC health.
 - [x] Compose has named, health-checked services and persistent database volumes.
 - [x] Database migrations are versioned with Flyway and validated by Hibernate.
-- [ ] All module versions and POM metadata are unified (`1.0.0-SNAPSHOT`), and graceful shutdown is configured.
-- [ ] Integration (Testcontainers), `.proto` compatibility (Buf), and CI Compose smoke tests pass.
+- [x] All module versions and POM metadata are unified (`1.0.0-SNAPSHOT`), and graceful shutdown is configured.
+- [ ] `.proto` compatibility (Buf) and CI Compose smoke tests pass in GitHub Actions.
 - [ ] GitHub Actions enforces SAST (CodeQL/SonarQube/Qodana), Trivy (image/fs/deps), Gitleaks, and audit gates.
-- [ ] API gateway enforces DoS rate limiting, Resilience4j circuit breakers, CORS/security headers, and prod Swagger lock-down.
+- [ ] API gateway enforces DoS rate limiting and Resilience4j circuit breakers (CORS/security headers remaining; prod Swagger lock-down done).
 - [ ] JWT signing supports zero-downtime key rotation.
 - [ ] Public traffic uses TLS; internal gRPC uses HTTP/2 and TLS outside local development.
-- [ ] Structured JSON logs, Prometheus metrics, and OpenTelemetry trace IDs connect gateway to downstream calls.
-- [ ] Deployment has a tested rollback procedure; Kubernetes adoption is gated by written scale or operations evidence.
+- *(Post-roadmap observability, CD rollback, and Kubernetes/Istio acceptance criteria live in [`FUTURE_PLAN.md`](FUTURE_PLAN.md).)*
 
 ## 15. Testing and validation strategy
 
 | Test level | Current state | Scope | Tools |
 |---|---|---|---|
-| **Unit** | **Done** (included in 24 tests) | JWT, password, profile, domain, validation, `BigDecimal` math, mappers | JUnit 5, Mockito, AssertJ |
-| **Slice / WebFlux** | **Done** (`GatewayWebFluxTest`) | Gateway routing, JWT filter, exception mapping | Spring Boot `WebTestClient` |
+| **Unit** | **Done** (included in 27 tests) | JWT, password, profile, domain, validation, `BigDecimal` math, mappers | JUnit 5, Mockito, AssertJ |
+| **Slice / WebFlux / WebMvc** | **Done** (`GatewayWebFluxTest`, `ProfileControllerTest`) | Gateway routing, JWT filter, exception mapping, ownership `403`, Swagger prod lock-down | Spring Boot `WebTestClient`, `MockMvc` |
 | **gRPC In-Process** | **Done** (`ProfileGrpcServiceTest`, `ExpenseGrpcServiceTest`) | Server RPCs and gRPC exception interceptor | `grpc-inprocess`, Spring gRPC |
-| **Integration** | **Remaining** | Real PostgreSQL + Flyway migrations + JPA queries | Testcontainers (`postgres:18-alpine`) + Failsafe (`*IT.java`) |
+| **Integration** | **Done locally** (`ProfileRepositoryIT`, `ExpenseRepositoryIT`; wire CI gate in Phase C) | Real PostgreSQL + Flyway migrations + JPA queries | Testcontainers (`postgres:18-alpine`) + Failsafe (`*IT.java`) |
 | **Contract** | **Remaining** | `.proto` breaking-change checks | `buf breaking` in CI |
 | **Smoke** | **Remaining** | End-to-end Compose boot, health probes, register/login/category/tx/balance | Docker Compose + curl/HTTP/gRPC script in CI |
 | **Resilience** | **Remaining** | Circuit breaker trip/recovery, rate-limit `429`, graceful shutdown drain | WireMock/toxiproxy/chaos checks + WebTestClient |
@@ -465,9 +448,9 @@ Assuming focused work of ~8–12 engineering hours per week:
 - [x] Run containers as non-root (`appuser` in Alpine JRE 21).
 - [ ] **Rotate JWT signing keys** (`kid` + multi-key verification / secret manager).
 - [ ] **Add gateway rate limiting** (anti-DoS / brute-force protection) and request size limits.
-- [ ] **Add Resilience4j circuit breakers** and **graceful shutdown** across all services.
-- [ ] Add ownership check to `GET /api/v1/profiles/{email}` and enforce strong password policy.
-- [ ] Protect/disable Swagger UI and `/v3/api-docs` outside development.
+- [ ] **Add Resilience4j circuit breakers** across gateway gRPC calls.
+- [x] Add ownership check to `GET /api/v1/profiles/{email}` (strong password policy remaining).
+- [x] Protect/disable Swagger UI and `/v3/api-docs` outside development.
 - [ ] Enforce security headers and CORS allowlists at `api-gateway`.
 - [ ] Use TLS for public HTTPS and deployed internal gRPC.
 - [ ] Wire **SAST** (CodeQL and SonarQube/Qodana) in GitHub Actions.
@@ -476,19 +459,10 @@ Assuming focused work of ~8–12 engineering hours per week:
 - [ ] Add `SECURITY.md`, branch protection rules, and vulnerability severity/exception policy.
 - [ ] Use GitHub OIDC instead of stored cloud keys when cloud deployment begins.
 
-## 17. Observability strategy
+## 17. Observability baseline (Active vs. Future)
 
-### Minimum baseline
-
-- Spring Boot Actuator liveness/readiness (**Done**).
-- Micrometer Prometheus endpoint (`/actuator/prometheus`) for JVM, HTTP, HikariCP, Resilience4j, Eureka, and gRPC metrics (**Remaining**).
-- Structured JSON logs with timestamp, service, level, `traceId`, `spanId`, `requestId`, status, route/method, duration, and sanitized error context (**Remaining**).
-- OpenTelemetry HTTP/gRPC trace propagation (**Remaining**).
-
-### Useful dashboards & initial alerts
-
-- Dashboards: gateway request rate/errors/latency, JVM heap/GC/threads, HikariCP pool saturation, gRPC status codes & latency, circuit breaker states, Eureka instance counts.
-- Alerts: zero healthy instances, liveness/readiness failure > 5m, 5xx ratio breach, P95 latency SLO breach, DB pool saturation, Flyway migration failure.
+- **Active now:** Spring Boot Actuator liveness/readiness (`/actuator/health/liveness`, `/actuator/health/readiness`), `/actuator/info`, `/actuator/metrics` (including Resilience4j & gateway metrics once wired), and gRPC health checks.
+- **Deferred to [`FUTURE_PLAN.md`](FUTURE_PLAN.md):** Prometheus scrape (`/actuator/prometheus`), Grafana dashboards (monitoring rejected `429` requests, circuit breaker states, latency, and downstream failures), structured JSON logs, Loki, Alertmanager, and OpenTelemetry trace propagation.
 
 ## 18. Deployment and rollback strategy
 
@@ -528,8 +502,6 @@ The DevOps roadmap is complete for this repository only when:
 - [x] Deployable containers are reproducible and non-root (`appuser`).
 - [x] Secrets and database credentials are externalized in `prod` (`application-prod.yml`, `.env.example`).
 - [ ] Unit, Testcontainers integration, Buf contract, and CI Compose smoke tests pass in CI.
-- [ ] Build metadata (`1.0.0-SNAPSHOT`), graceful shutdown, DoS rate limiting, Resilience4j circuit breakers, and JWT rotation are implemented.
+- [ ] DoS rate limiting, Resilience4j circuit breakers, and JWT rotation are implemented.
 - [ ] SAST (CodeQL/SonarQube/Qodana), Trivy (image/fs/deps), Gitleaks secret detection, and audit/policy checks pass in CI.
-- [ ] Observability baseline (Prometheus, OpenTelemetry tracing, structured JSON logs) is implemented.
-- [ ] A small cloud deployment (Phase D/E) and tested rollback are demonstrated.
-- [ ] Kubernetes (Phase H) is adopted only if written scale or operations evidence justifies it.
+- *(Post-roadmap targets — full Prometheus/Grafana/OTel observability, Terraform IaC, CD rollback, Kubernetes networking, and Envoy/Istio service mesh — are tracked in [`FUTURE_PLAN.md`](FUTURE_PLAN.md).)*
