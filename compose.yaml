@@ -25,12 +25,27 @@ services:
     networks:
       - expense-net
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis-rate-limiter
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - expense-net
+
   eureka-service:
     build:
       context: .
       dockerfile: eureka-service/Dockerfile
     container_name: eureka-service
     restart: unless-stopped
+    stop_grace_period: 45s
     ports:
       - "${EUREKA_PORT:-8761}:8761"
     environment:
@@ -51,6 +66,7 @@ services:
       dockerfile: profile-service/Dockerfile
     container_name: profile-service
     restart: unless-stopped
+    stop_grace_period: 45s
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,6 +102,7 @@ services:
       dockerfile: expense-service/Dockerfile
     container_name: expense-service
     restart: unless-stopped
+    stop_grace_period: 45s
     depends_on:
       postgres:
         condition: service_healthy
@@ -121,7 +138,10 @@ services:
       dockerfile: api-gateway/Dockerfile
     container_name: api-gateway
     restart: unless-stopped
+    stop_grace_period: 45s
     depends_on:
+      redis:
+        condition: service_healthy
       eureka-service:
         condition: service_healthy
       profile-service:
@@ -137,6 +157,8 @@ services:
       PROFILE_GRPC_ADDRESS: static://profile-service:9091
       EXPENSE_GRPC_ADDRESS: static://expense-service:9092
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness || exit 1"]
       interval: 10s
