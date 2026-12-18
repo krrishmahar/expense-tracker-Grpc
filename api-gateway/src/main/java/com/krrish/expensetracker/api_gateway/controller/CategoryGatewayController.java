@@ -47,7 +47,7 @@ public class CategoryGatewayController {
             @Valid @RequestBody CategoryRequestDto request,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().createCategory(CreateCategoryRequest.newBuilder()
                     .setCategory(Category.newBuilder()
                             .setName(request.name())
@@ -55,13 +55,13 @@ public class CategoryGatewayController {
                             .setOwnerEmail(authentication.getName()))
                     .build());
             return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toCategoryResponse(grpcResp.getCategory()));
-        });
+        }, false);
     }
 
     @GetMapping
     @Operation(summary = "List categories for the authenticated user")
     public Mono<ResponseEntity<List<CategoryResponseDto>>> list(Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().listCategories(ListCategoriesRequest.newBuilder()
                     .setOwnerEmail(authentication.getName())
                     .build());
@@ -69,19 +69,19 @@ public class CategoryGatewayController {
                     .map(mapper::toCategoryResponse)
                     .toList();
             return ResponseEntity.ok(list);
-        });
+        }, true);
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a category by ID")
     public Mono<ResponseEntity<CategoryResponseDto>> get(@PathVariable String id, Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().getCategory(GetCategoryRequest.newBuilder()
                     .setCategoryId(id)
                     .setOwnerEmail(authentication.getName())
                     .build());
             return ResponseEntity.ok(mapper.toCategoryResponse(grpcResp.getCategory()));
-        });
+        }, true);
     }
 
     @PutMapping("/{id}")
@@ -91,7 +91,7 @@ public class CategoryGatewayController {
             @Valid @RequestBody CategoryRequestDto request,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().updateCategory(UpdateCategoryRequest.newBuilder()
                     .setCategory(Category.newBuilder()
                             .setCategoryId(id)
@@ -100,18 +100,18 @@ public class CategoryGatewayController {
                             .setOwnerEmail(authentication.getName()))
                     .build());
             return ResponseEntity.ok(mapper.toCategoryResponse(grpcResp.getCategory()));
-        });
+        }, false);
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an unused category")
     public Mono<ResponseEntity<Void>> delete(@PathVariable String id, Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             grpc.expenseStub().deleteCategory(DeleteCategoryRequest.newBuilder()
                     .setCategoryId(id)
                     .setOwnerEmail(authentication.getName())
                     .build());
             return ResponseEntity.noContent().<Void>build();
-        });
+        }, false);
     }
 }

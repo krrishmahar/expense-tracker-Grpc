@@ -29,11 +29,11 @@ public class BalanceGatewayController {
     @GetMapping
     @Operation(summary = "Get total income, total expense, and net balance")
     public Mono<ResponseEntity<BalanceResponseDto>> get(Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().getBalance(GetBalanceRequest.newBuilder()
                     .setOwnerEmail(authentication.getName())
                     .build());
             return ResponseEntity.ok(mapper.toBalanceResponse(grpcResp.getBalance()));
-        });
+        }, true);
     }
 }

@@ -10,6 +10,7 @@ import com.krrish.expensetracker.api_gateway.dto.ProfileResponseDto;
 import com.krrish.expensetracker.api_gateway.dto.TokenResponseDto;
 import com.krrish.expensetracker.api_gateway.dto.TransactionRequestDto;
 import com.krrish.expensetracker.api_gateway.dto.TransactionResponseDto;
+import com.krrish.expensetracker.api_gateway.grpc.GrpcResilienceExecutor;
 import com.krrish.expensetracker.expense.crud.Balance;
 import com.krrish.expensetracker.expense.crud.Category;
 import com.krrish.expensetracker.expense.crud.EntryType;
@@ -18,6 +19,7 @@ import com.krrish.expensetracker.expense.crud.Transaction;
 import com.krrish.expensetracker.profile.Profile;
 import com.krrish.expensetracker.profile.RegisterResponse;
 import com.krrish.expensetracker.profile.TokenInfo;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -32,8 +34,33 @@ import java.util.concurrent.Callable;
 @Component
 public class GatewayMapper {
 
+    private final GrpcResilienceExecutor resilience;
+
+    public GatewayMapper() {
+        this(null);
+    }
+
+    @Autowired
+    public GatewayMapper(GrpcResilienceExecutor resilience) {
+        this.resilience = resilience;
+    }
+
     public <T> Mono<T> callGrpc(Callable<T> callable) {
         return Mono.fromCallable(callable).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    public <T> Mono<T> callProfileGrpc(Callable<T> callable, boolean idempotent) {
+        if (resilience == null) {
+            return callGrpc(callable);
+        }
+        return resilience.executeProfile(callable, idempotent);
+    }
+
+    public <T> Mono<T> callExpenseGrpc(Callable<T> callable, boolean idempotent) {
+        if (resilience == null) {
+            return callGrpc(callable);
+        }
+        return resilience.executeExpense(callable, idempotent);
     }
 
     public AuthResponseDto toAuthResponse(RegisterResponse response) {

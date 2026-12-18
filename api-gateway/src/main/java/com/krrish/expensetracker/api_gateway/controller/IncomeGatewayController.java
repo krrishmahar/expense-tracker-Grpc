@@ -37,12 +37,12 @@ public class IncomeGatewayController {
     @GetMapping
     @Operation(summary = "Get current base income")
     public Mono<ResponseEntity<IncomeResponseDto>> get(Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().getIncome(GetIncomeRequest.newBuilder()
                     .setOwnerEmail(authentication.getName())
                     .build());
             return ResponseEntity.ok(mapper.toIncomeResponse(grpcResp.getIncome()));
-        });
+        }, true);
     }
 
     @PutMapping
@@ -51,13 +51,13 @@ public class IncomeGatewayController {
             @Valid @RequestBody SetIncomeRequestDto request,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().setIncome(SetIncomeRequest.newBuilder()
                     .setOwnerEmail(authentication.getName())
                     .setAmount(request.amount().toPlainString())
                     .build());
             return ResponseEntity.ok(mapper.toIncomeResponse(grpcResp.getIncome()));
-        });
+        }, false);
     }
 
     @PostMapping("/add")
@@ -66,12 +66,12 @@ public class IncomeGatewayController {
             @Valid @RequestBody AddIncomeRequestDto request,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().addIncome(AddIncomeRequest.newBuilder()
                     .setOwnerEmail(authentication.getName())
                     .setAmount(request.amount().toPlainString())
                     .build());
             return ResponseEntity.ok(mapper.toIncomeResponse(grpcResp.getIncome()));
-        });
+        }, false);
     }
 }

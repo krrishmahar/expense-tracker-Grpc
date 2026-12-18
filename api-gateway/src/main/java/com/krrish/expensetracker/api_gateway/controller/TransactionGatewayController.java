@@ -48,12 +48,12 @@ public class TransactionGatewayController {
             @Valid @RequestBody TransactionRequestDto request,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().createTransaction(CreateTransactionRequest.newBuilder()
                     .setTransaction(mapper.toProtoTransaction(null, request, authentication.getName()))
                     .build());
             return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toTransactionResponse(grpcResp.getTransaction()));
-        });
+        }, false);
     }
 
     @GetMapping
@@ -63,7 +63,7 @@ public class TransactionGatewayController {
             @RequestParam(required = false) GatewayEntryType type,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             ListTransactionsRequest.Builder req = ListTransactionsRequest.newBuilder()
                     .setOwnerEmail(authentication.getName())
                     .setType(mapper.toProtoEntryType(type));
@@ -75,19 +75,19 @@ public class TransactionGatewayController {
                     .map(mapper::toTransactionResponse)
                     .toList();
             return ResponseEntity.ok(list);
-        });
+        }, true);
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a transaction by ID")
     public Mono<ResponseEntity<TransactionResponseDto>> get(@PathVariable String id, Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().getTransaction(GetTransactionRequest.newBuilder()
                     .setTransactionId(id)
                     .setOwnerEmail(authentication.getName())
                     .build());
             return ResponseEntity.ok(mapper.toTransactionResponse(grpcResp.getTransaction()));
-        });
+        }, true);
     }
 
     @PutMapping("/{id}")
@@ -97,23 +97,23 @@ public class TransactionGatewayController {
             @Valid @RequestBody TransactionRequestDto request,
             Authentication authentication
     ) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             var grpcResp = grpc.expenseStub().updateTransaction(UpdateTransactionRequest.newBuilder()
                     .setTransaction(mapper.toProtoTransaction(id, request, authentication.getName()))
                     .build());
             return ResponseEntity.ok(mapper.toTransactionResponse(grpcResp.getTransaction()));
-        });
+        }, false);
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a transaction")
     public Mono<ResponseEntity<Void>> delete(@PathVariable String id, Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callExpenseGrpc(() -> {
             grpc.expenseStub().deleteTransaction(DeleteTransactionRequest.newBuilder()
                     .setTransactionId(id)
                     .setOwnerEmail(authentication.getName())
                     .build());
             return ResponseEntity.noContent().<Void>build();
-        });
+        }, false);
     }
 }

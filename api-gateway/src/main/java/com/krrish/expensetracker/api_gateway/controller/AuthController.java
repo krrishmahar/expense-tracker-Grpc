@@ -37,36 +37,36 @@ public class AuthController {
     @PostMapping("/api/v1/auth/register")
     @Operation(summary = "Register a new user account")
     public Mono<ResponseEntity<AuthResponseDto>> register(@Valid @RequestBody RegisterRequestDto request) {
-        return mapper.callGrpc(() -> {
+        return mapper.callProfileGrpc(() -> {
             var grpcResp = grpc.profileStub().register(RegisterRequest.newBuilder()
                     .setFullName(request.fullName())
                     .setEmail(request.email())
                     .setPassword(request.password())
                     .build());
             return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toAuthResponse(grpcResp));
-        });
+        }, false);
     }
 
     @PostMapping("/api/v1/auth/login")
     @Operation(summary = "Authenticate and obtain a JWT token")
     public Mono<ResponseEntity<TokenResponseDto>> login(@Valid @RequestBody LoginRequestDto request) {
-        return mapper.callGrpc(() -> {
+        return mapper.callProfileGrpc(() -> {
             var grpcResp = grpc.profileStub().login(LoginRequest.newBuilder()
                     .setEmail(request.email())
                     .setPassword(request.password())
                     .build());
             return ResponseEntity.ok(mapper.toTokenResponse(grpcResp.getTokenInfo()));
-        });
+        }, true);
     }
 
     @GetMapping("/api/v1/profiles/me")
     @Operation(summary = "Fetch the currently authenticated user's profile")
     public Mono<ResponseEntity<ProfileResponseDto>> currentProfile(Authentication authentication) {
-        return mapper.callGrpc(() -> {
+        return mapper.callProfileGrpc(() -> {
             var grpcResp = grpc.profileStub().getProfile(ProfileRequest.newBuilder()
                     .setEmail(authentication.getName())
                     .build());
             return ResponseEntity.ok(mapper.toProfileResponse(grpcResp.getProfile()));
-        });
+        }, true);
     }
 }

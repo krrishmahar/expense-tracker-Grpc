@@ -12,11 +12,15 @@ import com.krrish.expensetracker.expense.crud.CreateCategoryResponse;
 import com.krrish.expensetracker.expense.crud.EntryType;
 import com.krrish.expensetracker.expense.crud.GetBalanceRequest;
 import com.krrish.expensetracker.expense.crud.GetBalanceResponse;
+import com.krrish.expensetracker.profile.LoginRequest;
+import com.krrish.expensetracker.profile.LoginResponse;
 import com.krrish.expensetracker.profile.Profile;
 import com.krrish.expensetracker.profile.ProfileServiceGrpc;
 import com.krrish.expensetracker.profile.RegisterRequest;
 import com.krrish.expensetracker.profile.RegisterResponse;
 import com.krrish.expensetracker.profile.TokenInfo;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.grpc.Status;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -26,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
@@ -34,6 +39,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -42,7 +48,8 @@ import static org.mockito.Mockito.when;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "eureka.client.enabled=false",
-                "app.jwt.secret=test-jwt-secret-key-at-least-32-bytes-long"
+                "app.jwt.secret=test-jwt-secret-key-at-least-32-bytes-long",
+                "app.rate-limit.enabled=false"
         }
 )
 @AutoConfigureWebTestClient
@@ -53,6 +60,9 @@ class GatewayWebFluxTest {
     @Autowired
     private WebTestClient webTestClient;
 
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakerRegistry;
+
     @MockitoBean
     private GrpcStubResolver grpcStubResolver;
 
@@ -61,6 +71,8 @@ class GatewayWebFluxTest {
 
     @BeforeEach
     void setUp() {
+        circuitBreakerRegistry.circuitBreaker("expenseService").reset();
+        circuitBreakerRegistry.circuitBreaker("profileService").reset();
         profileStub = mock(ProfileServiceGrpc.ProfileServiceBlockingStub.class);
         expenseStub = mock(ExpenseServiceGrpc.ExpenseServiceBlockingStub.class);
         when(grpcStubResolver.profileStub()).thenReturn(profileStub);
@@ -158,6 +170,49 @@ class GatewayWebFluxTest {
                 .expectStatus().isNotFound()
                 .expectBody()
                 .jsonPath("$.message").isEqualTo("Missing balance");
+    }
+
+    @Test
+    void expenseFailuresTripExpenseCircuitBreakerWithoutAffectingProfileService() {
+        String token = signToken("alice@example.com");
+        when(expenseStub.createCategory(any(CreateCategoryRequest.class)))
+                .thenThrow(Status.UNAVAILABLE.withDescription("expense-service down").asRuntimeException());
+        when(profileStub.login(any(LoginRequest.class)))
+                .thenReturn(LoginResponse.newBuilder()
+                        .setTokenInfo(TokenInfo.newBuilder().setToken("healthy-jwt").build())
+                        .build());
+
+        // 5 failing calls (minimumNumberOfCalls=5, failureRateThreshold=50) trip expenseService to OPEN
+        for (int i = 0; i < 5; i++) {
+            webTestClient.post()
+                    .uri("/api/v1/categories")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .bodyValue(new CategoryRequestDto("Food", GatewayEntryType.EXPENSE))
+                    .exchange()
+                    .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        }
+
+        assertThat(circuitBreakerRegistry.circuitBreaker("expenseService").getState())
+                .isEqualTo(CircuitBreaker.State.OPEN);
+
+        // Next call fast-fails with CallNotPermittedException -> 503 circuit-open message
+        webTestClient.post()
+                .uri("/api/v1/categories")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .bodyValue(new CategoryRequestDto("Food", GatewayEntryType.EXPENSE))
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+                .expectBody()
+                .jsonPath("$.message").isEqualTo("Downstream service temporarily unavailable (circuit open)");
+
+        // Profile service remains isolated and healthy
+        webTestClient.post()
+                .uri("/api/v1/auth/login")
+                .bodyValue(new com.krrish.expensetracker.api_gateway.dto.LoginRequestDto("alice@example.com", "secret123"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.token").isEqualTo("healthy-jwt");
     }
 
     private static String signToken(String email) {

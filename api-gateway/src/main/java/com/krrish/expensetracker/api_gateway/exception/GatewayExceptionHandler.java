@@ -1,5 +1,7 @@
 package com.krrish.expensetracker.api_gateway.exception;
 
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.springframework.http.HttpStatus;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
 
 import java.time.Instant;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
@@ -33,6 +36,21 @@ public class GatewayExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .collect(Collectors.joining("; "));
         return build(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ApiError> handleCircuitOpen(CallNotPermittedException ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Downstream service temporarily unavailable (circuit open)");
+    }
+
+    @ExceptionHandler(BulkheadFullException.class)
+    public ResponseEntity<ApiError> handleBulkheadFull(BulkheadFullException ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Downstream service concurrency limit reached");
+    }
+
+    @ExceptionHandler(TimeoutException.class)
+    public ResponseEntity<ApiError> handleTimeout(TimeoutException ex) {
+        return build(HttpStatus.GATEWAY_TIMEOUT, "Downstream gRPC call timed out");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
