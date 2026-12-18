@@ -105,7 +105,7 @@ Defined in [`pom.xml`](../pom.xml):
 ### 2. `api-gateway`
 
 - **Path:** [`api-gateway/`](../api-gateway)
-- **POM:** [`api-gateway/pom.xml`](../api-gateway/pom.xml) (`0.0.1-SNAPSHOT`)
+- **POM:** [`api-gateway/pom.xml`](../api-gateway/pom.xml) (`1.0.0-SNAPSHOT`)
   - Dependencies: `spring-cloud-starter-gateway-server-webflux`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-actuator`, `spring-cloud-starter-netflix-eureka-client`, `springdoc-openapi-starter-webflux-ui`, `grpc-contracts`, `spring-grpc-client-spring-boot-starter`, `jjwt-{api,impl,jackson}`, `lombok`.
 - **Entrypoint:** [`ApiGatewayApplication.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/ApiGatewayApplication.java) (`@ConfigurationPropertiesScan`)
 - **Configuration:** [`api-gateway/src/main/resources/application.yml`](../api-gateway/src/main/resources/application.yml) & [`application-prod.yml`](../api-gateway/src/main/resources/application-prod.yml) (`server.port` `${SERVER_PORT:8080}`, `spring.grpc.client.channels.*`, Eureka registration, `app.jwt.secret`, Actuator probes)
@@ -123,7 +123,7 @@ Defined in [`pom.xml`](../pom.xml):
 ### 4. `expense-service`
 
 - **Path:** [`expense-service/`](../expense-service)
-- **POM:** [`expense-service/pom.xml`](../expense-service/pom.xml) (`0.0.1-SNAPSHOT`)
+- **POM:** [`expense-service/pom.xml`](../expense-service/pom.xml) (`1.0.0-SNAPSHOT`)
   - Dependencies: `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-starter-web`, `spring-boot-starter-actuator`, `flyway-core`, `flyway-database-postgresql`, `spring-cloud-starter-netflix-eureka-client`, `grpc-contracts`, `spring-grpc-spring-boot-starter`, `postgresql` (runtime), `jjwt-{api,impl,jackson}`, `springdoc-openapi-starter-webmvc-ui`, `lombok`.
 - **Entrypoint:** [`ExpenseServiceApplication.java`](../expense-service/src/main/java/com/krrish/expensetracker/expense_service/ExpenseServiceApplication.java) (`@ConfigurationPropertiesScan`)
 - **Configuration:** [`expense-service/src/main/resources/application.yml`](../expense-service/src/main/resources/application.yml) & [`application-prod.yml`](../expense-service/src/main/resources/application-prod.yml) (`server.port` `8082`, `spring.grpc.server.port` `9092`, Flyway `V1__init_expense.sql`, `ddl-auto: validate`, Actuator probes, gRPC health, Eureka `grpc-port` metadata)

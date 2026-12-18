@@ -118,13 +118,13 @@ DB_HOST=localhost DB_USERNAME="$PROFILE_DB_USER" DB_PASSWORD="$PROFILE_DB_PASSWO
 ```bash
 set -a && source .env && set +a
 DB_HOST=localhost DB_USERNAME="$EXPENSE_DB_USER" DB_PASSWORD="$EXPENSE_DB_PASSWORD" \
-  java -jar expense-service/target/expense-service-0.0.1-SNAPSHOT.jar
+  java -jar expense-service/target/expense-service-1.0.0-SNAPSHOT.jar
 ```
 
 **Terminal 4 — API Gateway (`:8080`):**
 ```bash
 set -a && source .env && set +a
-java -jar api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar
+java -jar api-gateway/target/api-gateway-1.0.0-SNAPSHOT.jar
 ```
 
 ---

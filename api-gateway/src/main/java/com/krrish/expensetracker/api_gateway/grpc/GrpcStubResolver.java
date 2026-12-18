@@ -74,7 +74,17 @@ public class GrpcStubResolver implements DisposableBean {
 
     @Override
     public void destroy() {
-        channelCache.values().forEach(ManagedChannel::shutdownNow);
+        channelCache.values().forEach(ManagedChannel::shutdown);
+        for (ManagedChannel channel : channelCache.values()) {
+            try {
+                if (!channel.awaitTermination(DEFAULT_DEADLINE_SECONDS, TimeUnit.SECONDS)) {
+                    channel.shutdownNow();
+                }
+            } catch (InterruptedException ex) {
+                channel.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
         channelCache.clear();
     }
 }
