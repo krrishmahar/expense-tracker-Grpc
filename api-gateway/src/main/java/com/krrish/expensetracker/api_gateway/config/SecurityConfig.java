@@ -1,8 +1,15 @@
 package com.krrish.expensetracker.api_gateway.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.krrish.expensetracker.api_gateway.ratelimit.GatewayRateLimitProperties;
+import com.krrish.expensetracker.api_gateway.ratelimit.GatewayRateLimitWebFilter;
 import com.krrish.expensetracker.api_gateway.security.JwtAuthenticationWebFilter;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
+import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -18,16 +25,44 @@ import reactor.core.publisher.Mono;
  */
 @Configuration
 @EnableWebFluxSecurity
-@RequiredArgsConstructor
 public class SecurityConfig {
 
     private final JwtAuthenticationWebFilter jwtAuthenticationWebFilter;
+    private final ObjectProvider<RedisRateLimiter> redisRateLimiterProvider;
+    private final KeyResolver ipKeyResolver;
+    private final KeyResolver userOrIpKeyResolver;
+    private final GatewayRateLimitProperties rateLimitProperties;
+    private final ObjectMapper objectMapper;
 
     @Value("${springdoc.swagger-ui.enabled:true}")
     private boolean swaggerEnabled;
 
+    public SecurityConfig(
+            JwtAuthenticationWebFilter jwtAuthenticationWebFilter,
+            ObjectProvider<RedisRateLimiter> redisRateLimiterProvider,
+            @Qualifier("ipKeyResolver") KeyResolver ipKeyResolver,
+            @Qualifier("userOrIpKeyResolver") KeyResolver userOrIpKeyResolver,
+            GatewayRateLimitProperties rateLimitProperties,
+            ObjectMapper objectMapper
+    ) {
+        this.jwtAuthenticationWebFilter = jwtAuthenticationWebFilter;
+        this.redisRateLimiterProvider = redisRateLimiterProvider;
+        this.ipKeyResolver = ipKeyResolver;
+        this.userOrIpKeyResolver = userOrIpKeyResolver;
+        this.rateLimitProperties = rateLimitProperties;
+        this.objectMapper = objectMapper;
+    }
+
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+        GatewayRateLimitWebFilter rateLimitWebFilter = new GatewayRateLimitWebFilter(
+                redisRateLimiterProvider.getIfAvailable(),
+                ipKeyResolver,
+                userOrIpKeyResolver,
+                rateLimitProperties,
+                objectMapper
+        );
+
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
@@ -60,6 +95,7 @@ public class SecurityConfig {
                     exchanges.anyExchange().authenticated();
                 })
                 .addFilterAt(jwtAuthenticationWebFilter, SecurityWebFiltersOrder.AUTHENTICATION)
+                .addFilterAfter(rateLimitWebFilter, SecurityWebFiltersOrder.AUTHORIZATION)
                 .build();
     }
 }

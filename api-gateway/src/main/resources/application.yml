@@ -7,6 +7,10 @@ spring:
     name: api-gateway
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   grpc:
     client:
       channels:
@@ -27,6 +31,69 @@ eureka:
 app:
   jwt:
     secret: ${JWT_SECRET:expense-tracker-dev-jwt-secret-key-at-least-32-bytes}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    fail-open: ${RATE_LIMIT_FAIL_OPEN:true}
+    auth:
+      replenish-rate: ${AUTH_RATE_REPLENISH:5}
+      burst-capacity: ${AUTH_RATE_BURST:10}
+    api:
+      replenish-rate: ${API_RATE_REPLENISH:20}
+      burst-capacity: ${API_RATE_BURST:40}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 3s
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-failure-predicate: com.krrish.expensetracker.api_gateway.grpc.GrpcInfrastructureFailurePredicate
+    instances:
+      profileService:
+        base-config: default
+      expenseService:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5500ms
+        cancel-running-future: true
+    instances:
+      profileService:
+        base-config: default
+      expenseService:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 150ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exception-predicate: com.krrish.expensetracker.api_gateway.grpc.GrpcRetryableFailurePredicate
+    instances:
+      profileService:
+        base-config: default
+      expenseService:
+        base-config: default
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 25
+        max-wait-duration: 0ms
+    instances:
+      profileService:
+        base-config: default
+      expenseService:
+        base-config: default
 
 management:
   endpoints:
@@ -41,6 +108,8 @@ management:
     livenessstate:
       enabled: true
     readinessstate:
+      enabled: true
+    circuitbreakers:
       enabled: true
 
 springdoc:
