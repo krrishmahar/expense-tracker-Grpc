@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.security.access.AccessDeniedException;
+
 /**
  * REST API controller exposing profile registration, login, and profile retrieval.
  */
@@ -56,7 +58,13 @@ public class ProfileController {
 
     @GetMapping("/{email}")
     @Operation(summary = "Get an active user profile by email")
-    public ResponseEntity<ProfileHttpResponse> getProfileByEmail(@PathVariable String email) {
+    public ResponseEntity<ProfileHttpResponse> getProfileByEmail(
+            @PathVariable String email,
+            Authentication authentication
+    ) {
+        if (authentication == null || !authentication.getName().equalsIgnoreCase(email.trim())) {
+            throw new AccessDeniedException("Cannot access another user's account");
+        }
         var profile = profileService.getProfileByEmail(email);
         return ResponseEntity.ok(profileMapper.toHttp(profile));
     }
