@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository with full history
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run Trivy filesystem & misconfiguration scan (SARIF)
         uses: aquasecurity/trivy-action@v0.36.0
@@ -95,7 +95,7 @@ jobs:
           - expense-service
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build ${{ matrix.service }} image
         run: docker build -f ${{ matrix.service }}/Dockerfile -t expense-tracker/${{ matrix.service }}:ci .
