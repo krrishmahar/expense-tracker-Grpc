@@ -1,0 +1,17 @@
+# Temporary Trivy suppressions for Spring Framework 6.2.19 (Spring Boot 3.5.16) CVEs.
+# Spring Framework 6.2.20 is commercial/enterprise-only (OSS EOL on 6.2.x); the OSS fix
+# is Spring Framework 7.0.9+ (Spring Boot 4.x), tracked as a planned major migration.
+# None of the affected features are used in this repository.
+# Note: com.google.guava:guava (CVE-2026-102554) is fixed directly in pom.xml (33.7.2-jre).
+
+# XsltView SSRF/RCE: requires /** catch-all view rendering with implicit view name.
+# This repository exposes JSON REST/gRPC APIs only and does not use XsltView.
+CVE-2026-47884 exp:2027-06-30
+
+# SSE stream corruption via view fragments: requires Server-Sent Events rendering view fragments.
+# This repository does not use SSE or ServerSentEvent / TEXT_EVENT_STREAM endpoints.
+CVE-2026-47890 exp:2027-06-30
+
+# WebFlux functional endpoint header predicate bypass under DispatcherServlet.
+# This repository does not define RouterFunction functional endpoints.
+CVE-2026-47892 exp:2027-06-30

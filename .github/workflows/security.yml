@@ -45,6 +45,7 @@ jobs:
           scanners: vuln,misconfig
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           format: sarif
           output: trivy-fs-results.sarif
 
@@ -79,6 +80,7 @@ jobs:
           scanners: vuln,misconfig
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           exit-code: "1"
           format: table
 
@@ -107,6 +109,7 @@ jobs:
           vuln-type: os,library
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           format: sarif
           output: trivy-${{ matrix.service }}.sarif
 
@@ -124,5 +127,6 @@ jobs:
           vuln-type: os,library
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           exit-code: "1"
           format: table
