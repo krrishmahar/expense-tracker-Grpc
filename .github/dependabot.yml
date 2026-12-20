@@ -1,0 +1,47 @@
+version: 2
+
+updates:
+  # Maven parent + all 5 submodules (Spring Boot, Spring Cloud, gRPC, JJWT, Testcontainers)
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 10
+    groups:
+      spring-and-minor:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "dependencies"
+      - "maven"
+
+  # Base images in all 4 multi-stage Dockerfiles
+  - package-ecosystem: "docker"
+    directories:
+      - "/eureka-service"
+      - "/api-gateway"
+      - "/profile-service"
+      - "/expense-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 8
+    labels:
+      - "dependencies"
+      - "docker"
+
+  # GitHub Actions workflow versions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "ci"
