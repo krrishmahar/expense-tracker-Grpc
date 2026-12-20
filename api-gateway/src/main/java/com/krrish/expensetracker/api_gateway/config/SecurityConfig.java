@@ -68,7 +68,8 @@ public class SecurityConfig {
         );
 
         return http
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                // Stateless Bearer-JWT REST API (no session cookies); CSRF does not apply.
+                .csrf(ServerHttpSecurity.CsrfSpec::disable) // NOSONAR java:S4502
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())

@@ -15,7 +15,7 @@ RUN mvn -B -pl api-gateway -am -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 WORKDIR /app
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+RUN apk upgrade --no-cache && addgroup -S appgroup && adduser -S appuser -G appgroup
 COPY --from=builder /workspace/api-gateway/target/api-gateway-*.jar app.jar
 RUN chown -R appuser:appgroup /app
 USER appuser

@@ -30,7 +30,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                .csrf(AbstractHttpConfigurer::disable)
+                // Stateless Bearer-JWT REST API (no session cookies); CSRF does not apply.
+                .csrf(AbstractHttpConfigurer::disable) // NOSONAR java:S4502
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS

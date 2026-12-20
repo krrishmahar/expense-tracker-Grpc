@@ -4,16 +4,17 @@ title = "Expense Tracker Gitleaks Configuration"
 useDefault = true
 
 [allowlist]
-description = "Allow synthetic test secrets, examples, and documentation placeholders"
+description = "Allow synthetic test secrets, PEM header-stripping literals, examples, and documentation placeholders"
 paths = [
   '''\.env\.example$''',
   '''scripts/compose-smoke-test\.sh$''',
   '''docs/.*\.md$''',
   '''perf/.*''',
+  '''(api-gateway|profile-service|expense-service)/src/main/java/.*/EdDsaKeyCodec\.java$''',
 ]
 regexes = [
-  '''test-jwt-secret-key-[a-zA-Z0-9:-]*''',
-  '''smoke-test-jwt-secret-key-[a-zA-Z0-9:-]*''',
+  '''test-jwt-secret-key-[a-zA-Z0-9:_-]*''',
+  '''smoke-test-jwt-secret-key-[a-zA-Z0-9:_-]*''',
   '''fake-secret-key-at-least-32-bytes-long''',
   '''replace_with_output_of_openssl_rand_hex_64''',
   '''change_me_[a-z_]+''',
