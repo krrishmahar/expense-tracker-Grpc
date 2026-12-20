@@ -39,7 +39,9 @@ eureka:
 
 app:
   jwt:
+    active-key-id: ${JWT_ACTIVE_KEY_ID:v1}
     secret: ${JWT_SECRET:expense-tracker-dev-jwt-secret-key-at-least-32-bytes}
+    previous-keys: ${JWT_PREVIOUS_KEYS:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 management:
