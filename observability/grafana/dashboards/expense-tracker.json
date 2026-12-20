@@ -1,0 +1,88 @@
+{
+  "title": "Expense Tracker — Performance & Resilience",
+  "uid": "expense-tracker-perf",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Gateway Request Rate (Total vs 2xx vs 429 vs 5xx)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\"}[1m]))", "legendFormat": "total" },
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\",status=~\"2..\"}[1m]))", "legendFormat": "2xx ok" },
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\",status=\"429\"}[1m]))", "legendFormat": "429 throttled" },
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-gateway\",status=~\"5..\"}[1m]))", "legendFormat": "5xx error" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Gateway Latency p95 / p99 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application=\"api-gateway\",status=~\"2..\"}[1m])) by (le))", "legendFormat": "p95 (2xx)" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{application=\"api-gateway\",status=~\"2..\"}[1m])) by (le))", "legendFormat": "p99 (2xx)" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Rate-Limit Decisions by Policy & Outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "sum(rate(gateway_ratelimit_decisions_total[1m])) by (policy, outcome)", "legendFormat": "{{policy}} - {{outcome}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Redis Rate-Limit Evaluation Latency p95 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(gateway_ratelimit_redis_latency_seconds_bucket[1m])) by (le, policy))", "legendFormat": "{{policy}} p95" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "gRPC Server RPC Rate by Method & Code",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "expr": "sum(rate(grpc_server_requests_seconds_count[1m])) by (method, code)", "legendFormat": "{{method}} ({{code}})" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "gRPC Server Latency p95 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(grpc_server_requests_seconds_bucket[1m])) by (le, service))", "legendFormat": "{{service}} p95" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Resilience4j Circuit Breaker State (0=CLOSED, 1=OPEN, 2=HALF_OPEN)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        { "expr": "resilience4j_circuitbreaker_state{state=\"open\"}", "legendFormat": "{{name}} open" },
+        { "expr": "resilience4j_circuitbreaker_state{state=\"half_open\"}", "legendFormat": "{{name}} half_open" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "JVM Heap Used & HikariCP Active Connections",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        { "expr": "sum(jvm_memory_used_bytes{area=\"heap\"}) by (application) / 1024 / 1024", "legendFormat": "{{application}} heap MiB" },
+        { "expr": "hikaricp_connections_active", "legendFormat": "{{application}} hikari active" },
+        { "expr": "hikaricp_connections_pending", "legendFormat": "{{application}} hikari pending" }
+      ]
+    }
+  ]
+}

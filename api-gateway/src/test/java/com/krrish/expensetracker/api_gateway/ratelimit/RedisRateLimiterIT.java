@@ -63,6 +63,12 @@ import static org.mockito.Mockito.when;
                 "app.rate-limit.fail-open=false",
                 "app.rate-limit.auth.replenish-rate=1",
                 "app.rate-limit.auth.burst-capacity=2",
+                "app.rate-limit.read.replenish-rate=1",
+                "app.rate-limit.read.burst-capacity=3",
+                "app.rate-limit.write.replenish-rate=1",
+                "app.rate-limit.write.burst-capacity=3",
+                "app.rate-limit.report.replenish-rate=1",
+                "app.rate-limit.report.burst-capacity=3",
                 "app.rate-limit.api.replenish-rate=1",
                 "app.rate-limit.api.burst-capacity=3"
         }

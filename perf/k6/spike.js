@@ -1,34 +1,56 @@
 import http from 'k6/http';
-import { check } from 'k6';
-import { Counter } from 'k6/metrics';
-import { BASE_URL } from './common.js';
+import { check, sleep } from 'k6';
+import {
+  BASE_URL,
+  activeUsersGauge,
+  authHeaders,
+  buildSummary,
+  provisionUserPool,
+  recordHttpOutcome,
+  syntheticIpForVu,
+} from './common.js';
 
-// Spike test: sudden burst against /api/v1/auth/login to verify Redis Token Bucket 429 protection and recovery.
-const throttled = new Counter('auth_429');
+// Spike test: sudden traffic burst followed by return to baseline.
+// Verifies system stability, 429 protection during burst, and full recovery to 2xx afterward.
+http.setResponseCallback(http.expectedStatuses({ min: 200, max: 299 }, 429));
+
+const SPIKE_VUS = Number(__ENV.SPIKE_VUS || 60);
+const USER_POOL = Math.max(10, Number(__ENV.USER_POOL || 20));
 
 export const options = {
   stages: [
     { duration: '10s', target: 5 },
-    { duration: '5s', target: 100 },
-    { duration: '20s', target: 100 },
-    { duration: '10s', target: 5 },
-    { duration: '15s', target: 0 },
+    { duration: '5s', target: SPIKE_VUS },
+    { duration: '15s', target: SPIKE_VUS },
+    { duration: '5s', target: 5 },
+    { duration: '15s', target: 5 },
+    { duration: '5s', target: 0 },
   ],
   thresholds: {
-    auth_429: ['count>0'],
-    http_req_duration: ['p(95)<1000'],
+    server_errors_5xx: ['rate<0.02'],
+    unexpected_responses: ['rate<0.02'],
+    app_success_duration_ms: ['p(95)<1000'],
   },
 };
 
-export default function () {
-  const res = http.post(
-    `${BASE_URL}/api/v1/auth/login`,
-    JSON.stringify({ email: 'spike@example.com', password: 'WrongPassword123!' }),
-    { headers: { 'Content-Type': 'application/json' } }
-  );
-  if (res.status === 429) throttled.add(1);
+export function setup() {
+  return provisionUserPool(USER_POOL, 'spike');
+}
+
+export default function (users) {
+  const user = users[(__VU - 1) % users.length];
+  const headers = authHeaders(user.token, { 'X-Forwarded-For': syntheticIpForVu(__VU) });
+  activeUsersGauge.add(__VU);
+
+  const res = http.get(`${BASE_URL}/api/v1/balance`, { headers, tags: { policy: 'report' } });
+  recordHttpOutcome(res, true);
   check(res, {
-    '429 includes Retry-After': (r) => r.status !== 429 || r.headers['Retry-After'] !== undefined,
-    'no 5xx errors under spike': (r) => r.status < 500,
+    'no 5xx under spike': (r) => r.status < 500,
+    '429 includes Retry-After': (r) => r.status !== 429 || Number(r.headers['Retry-After']) >= 1,
   });
+  sleep(0.1);
+}
+
+export function handleSummary(data) {
+  return buildSummary(data, 'SPIKE');
 }

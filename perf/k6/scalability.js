@@ -1,33 +1,60 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { BASE_URL, authHeaders, registerAndLogin } from './common.js';
+import {
+  GATEWAY_URLS,
+  activeUsersGauge,
+  authHeaders,
+  buildSummary,
+  pickGatewayUrl,
+  provisionUserPool,
+  recordHttpOutcome,
+} from './common.js';
 
-// Scalability test: stepped VU plateaus to measure throughput scaling vs. tail latency degradation.
+// Scalability test: compares throughput & latency across 1 vs N gateway instances (via GATEWAY_URLS),
+// using a pool of isolated users so Redis-backed rate limits stay shared without single-user bottleneck.
+const USER_POOL = Math.max(20, Number(__ENV.USER_POOL || 40));
+
 export const options = {
   stages: [
-    { duration: '20s', target: 5 },
-    { duration: '30s', target: 5 },
-    { duration: '20s', target: 20 },
-    { duration: '30s', target: 20 },
+    { duration: '15s', target: 10 },
+    { duration: '20s', target: 10 },
+    { duration: '15s', target: 25 },
+    { duration: '20s', target: 25 },
+    { duration: '15s', target: 50 },
     { duration: '20s', target: 50 },
-    { duration: '30s', target: 50 },
-    { duration: '20s', target: 100 },
-    { duration: '30s', target: 100 },
-    { duration: '15s', target: 0 },
+    { duration: '10s', target: 0 },
   ],
   thresholds: {
-    http_req_duration: ['p(95)<1000'],
+    app_requests_success: ['rate>0.95'],
+    server_errors_5xx: ['rate<0.01'],
+    unexpected_responses: ['rate<0.05'],
+    app_success_duration_ms: ['p(95)<500'],
   },
 };
 
 export function setup() {
-  return { token: registerAndLogin() };
+  return {
+    instances: GATEWAY_URLS.length,
+    users: provisionUserPool(USER_POOL, 'scale', GATEWAY_URLS[0]),
+  };
 }
 
 export default function (data) {
-  const res = http.get(`${BASE_URL}/api/v1/profiles/me`, { headers: authHeaders(data.token) });
-  check(res, {
-    'status is 200/429/503': (r) => [200, 429, 503].includes(r.status),
+  const user = data.users[(__VU - 1) % data.users.length];
+  const baseUrl = pickGatewayUrl(__VU + __ITER);
+  activeUsersGauge.add(__VU);
+
+  const res = http.get(`${baseUrl}/api/v1/profiles/me`, {
+    headers: authHeaders(user.token),
+    tags: { policy: 'read', instance_count: String(data.instances) },
   });
-  sleep(0.1);
+  recordHttpOutcome(res);
+  check(res, {
+    'profile 200 matches user': (r) => r.status === 200 && r.json('email') === user.email,
+  });
+  sleep(0.15);
+}
+
+export function handleSummary(data) {
+  return buildSummary(data, `SCALABILITY (${GATEWAY_URLS.length} gateway instance(s))`);
 }

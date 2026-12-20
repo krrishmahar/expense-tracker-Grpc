@@ -1,33 +1,53 @@
 import http from 'k6/http';
 import { check } from 'k6';
-import { Counter } from 'k6/metrics';
-import { BASE_URL, authHeaders, registerAndLogin } from './common.js';
+import {
+  BASE_URL,
+  activeUsersGauge,
+  authHeaders,
+  buildSummary,
+  provisionUserPool,
+  recordHttpOutcome,
+} from './common.js';
 
-// Stress test: ramp well past steady capacity to observe 429 (rate limit), 503 (circuit breaker/bulkhead), and recovery.
-const rateLimited = new Counter('status_429');
-const serviceUnavailable = new Counter('status_503');
+// Stress test: progressively ramp isolated authenticated users beyond normal capacity
+// to observe throughput plateau, tail latency growth, 429 protection, and graceful degradation.
+http.setResponseCallback(http.expectedStatuses({ min: 200, max: 299 }, 429));
+
+const MAX_VUS = Number(__ENV.MAX_VUS || 80);
+const USER_POOL = Math.max(20, Number(__ENV.USER_POOL || 40));
 
 export const options = {
   stages: [
-    { duration: '30s', target: 25 },
-    { duration: '30s', target: 75 },
-    { duration: '30s', target: 150 },
-    { duration: '30s', target: 0 },
+    { duration: '20s', target: Math.floor(MAX_VUS * 0.25) },
+    { duration: '20s', target: Math.floor(MAX_VUS * 0.6) },
+    { duration: '20s', target: MAX_VUS },
+    { duration: '15s', target: 0 },
   ],
   thresholds: {
-    http_req_duration: ['p(95)<1500'],
+    server_errors_5xx: ['rate<0.05'],
+    unexpected_responses: ['rate<0.05'],
+    app_success_duration_ms: ['p(95)<1500'],
   },
 };
 
 export function setup() {
-  return { token: registerAndLogin() };
+  return provisionUserPool(USER_POOL, 'stress');
 }
 
-export default function (data) {
-  const res = http.get(`${BASE_URL}/api/v1/balance`, { headers: authHeaders(data.token) });
-  if (res.status === 429) rateLimited.add(1);
-  if (res.status === 503) serviceUnavailable.add(1);
+export default function (users) {
+  const user = users[(__VU - 1) % users.length];
+  const headers = authHeaders(user.token);
+  activeUsersGauge.add(__VU);
+
+  const res = http.get(`${BASE_URL}/api/v1/balance`, { headers, tags: { policy: 'report' } });
+  recordHttpOutcome(res, true);
   check(res, {
-    'graceful status (200/429/503/504)': (r) => [200, 429, 503, 504].includes(r.status),
+    'graceful status (200 or 429)': (r) => r.status === 200 || r.status === 429,
+    '200 contains netBalance': (r) => r.status !== 200 || r.json('netBalance') !== undefined,
+    '429 includes Retry-After': (r) => r.status !== 429 || Number(r.headers['Retry-After']) >= 1,
   });
+}
+
+export function handleSummary(data) {
+  return buildSummary(data, 'STRESS');
 }

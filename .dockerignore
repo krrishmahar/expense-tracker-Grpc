@@ -8,3 +8,9 @@
 *.log
 docs/
 README.md
+keys/
+*.priv.pem
+.smoke-keys/
+.smoke.env
+perf/
+observability/

@@ -44,11 +44,20 @@ app:
     enabled: ${RATE_LIMIT_ENABLED:true}
     fail-open: ${RATE_LIMIT_FAIL_OPEN:true}
     auth:
-      replenish-rate: ${AUTH_RATE_REPLENISH:5}
-      burst-capacity: ${AUTH_RATE_BURST:10}
+      replenish-rate: ${AUTH_RATE_REPLENISH:10}
+      burst-capacity: ${AUTH_RATE_BURST:20}
+    read:
+      replenish-rate: ${READ_RATE_REPLENISH:60}
+      burst-capacity: ${READ_RATE_BURST:120}
+    write:
+      replenish-rate: ${WRITE_RATE_REPLENISH:25}
+      burst-capacity: ${WRITE_RATE_BURST:50}
+    report:
+      replenish-rate: ${REPORT_RATE_REPLENISH:15}
+      burst-capacity: ${REPORT_RATE_BURST:30}
     api:
-      replenish-rate: ${API_RATE_REPLENISH:20}
-      burst-capacity: ${API_RATE_BURST:40}
+      replenish-rate: ${API_RATE_REPLENISH:60}
+      burst-capacity: ${API_RATE_BURST:120}
 
 resilience4j:
   circuitbreaker:
@@ -108,7 +117,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        grpc.client.requests: true
+        gateway.ratelimit.redis.latency: true
   endpoint:
     health:
       probes:

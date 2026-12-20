@@ -1,6 +1,5 @@
 package com.krrish.expensetracker.expense_service.service;
 
-import com.krrish.expensetracker.expense_service.enums.EntryType;
 import com.krrish.expensetracker.expense_service.repository.TransactionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -26,14 +26,15 @@ class BalanceServiceTest {
     private BalanceService balanceService;
 
     @Test
-    void getBalancePreservesHighPrecisionDecimalMath() {
+    void getBalancePreservesHighPrecisionDecimalMathWithSinglePassAggregation() {
         String email = "alice@example.com";
         when(incomeService.getIncome(email))
                 .thenReturn(new IncomeService.IncomeSnapshot(email, new BigDecimal("1000000000000.5000"), Instant.now()));
-        when(transactionRepository.sumAmountByOwnerAndType(email, EntryType.INCOME))
-                .thenReturn(new BigDecimal("500.2500"));
-        when(transactionRepository.sumAmountByOwnerAndType(email, EntryType.EXPENSE))
-                .thenReturn(new BigDecimal("999999999999.1234"));
+        when(transactionRepository.sumIncomeAndExpenseByOwner(email))
+                .thenReturn(List.<Object[]>of(new Object[]{
+                        new BigDecimal("500.2500"),
+                        new BigDecimal("999999999999.1234")
+                }));
 
         var balance = balanceService.getBalance("  ALICE@example.com ");
         assertThat(balance.totalIncome()).isEqualByComparingTo("1000000000500.7500");

@@ -50,13 +50,14 @@ public class AuthController {
     @PostMapping("/api/v1/auth/login")
     @Operation(summary = "Authenticate and obtain a JWT token")
     public Mono<ResponseEntity<TokenResponseDto>> login(@Valid @RequestBody LoginRequestDto request) {
+        // Do not retry BCrypt login calls on timeout/saturation to avoid 3x CPU amplification.
         return mapper.callProfileGrpc(() -> {
             var grpcResp = grpc.profileStub().login(LoginRequest.newBuilder()
                     .setEmail(request.email())
                     .setPassword(request.password())
                     .build());
             return ResponseEntity.ok(mapper.toTokenResponse(grpcResp.getTokenInfo()));
-        }, true);
+        }, false);
     }
 
     @GetMapping("/api/v1/profiles/me")

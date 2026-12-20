@@ -3,13 +3,13 @@ package com.krrish.expensetracker.api_gateway.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krrish.expensetracker.api_gateway.ratelimit.GatewayRateLimitProperties;
 import com.krrish.expensetracker.api_gateway.ratelimit.GatewayRateLimitWebFilter;
+import com.krrish.expensetracker.api_gateway.ratelimit.RedisTokenBucketRateLimiter;
 import com.krrish.expensetracker.api_gateway.security.JwtAuthenticationWebFilter;
-import lombok.extern.slf4j.Slf4j;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
-import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -28,39 +28,43 @@ import reactor.core.publisher.Mono;
 public class SecurityConfig {
 
     private final JwtAuthenticationWebFilter jwtAuthenticationWebFilter;
-    private final ObjectProvider<RedisRateLimiter> redisRateLimiterProvider;
+    private final ObjectProvider<RedisTokenBucketRateLimiter> tokenBucketRateLimiterProvider;
     private final KeyResolver ipKeyResolver;
     private final KeyResolver userOrIpKeyResolver;
     private final GatewayRateLimitProperties rateLimitProperties;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<MeterRegistry> meterRegistryProvider;
 
     @Value("${springdoc.swagger-ui.enabled:true}")
     private boolean swaggerEnabled;
 
     public SecurityConfig(
             JwtAuthenticationWebFilter jwtAuthenticationWebFilter,
-            ObjectProvider<RedisRateLimiter> redisRateLimiterProvider,
+            ObjectProvider<RedisTokenBucketRateLimiter> tokenBucketRateLimiterProvider,
             @Qualifier("ipKeyResolver") KeyResolver ipKeyResolver,
             @Qualifier("userOrIpKeyResolver") KeyResolver userOrIpKeyResolver,
             GatewayRateLimitProperties rateLimitProperties,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ObjectProvider<MeterRegistry> meterRegistryProvider
     ) {
         this.jwtAuthenticationWebFilter = jwtAuthenticationWebFilter;
-        this.redisRateLimiterProvider = redisRateLimiterProvider;
+        this.tokenBucketRateLimiterProvider = tokenBucketRateLimiterProvider;
         this.ipKeyResolver = ipKeyResolver;
         this.userOrIpKeyResolver = userOrIpKeyResolver;
         this.rateLimitProperties = rateLimitProperties;
         this.objectMapper = objectMapper;
+        this.meterRegistryProvider = meterRegistryProvider;
     }
 
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         GatewayRateLimitWebFilter rateLimitWebFilter = new GatewayRateLimitWebFilter(
-                redisRateLimiterProvider.getIfAvailable(),
+                tokenBucketRateLimiterProvider.getIfAvailable(),
                 ipKeyResolver,
                 userOrIpKeyResolver,
                 rateLimitProperties,
-                objectMapper
+                objectMapper,
+                meterRegistryProvider.getIfAvailable()
         );
 
         return http

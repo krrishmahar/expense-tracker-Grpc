@@ -51,7 +51,17 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             @Param("categoryId") UUID categoryId,
             @Param("type") EntryType type);
 
-    // Calculate total income    BigDecimal sumAmountByOwnerAndType( or expense for a user.
+    // Single-pass conditional aggregation for balance calculation (avoids scanning transactions twice).
+    @Query("""
+        SELECT
+            COALESCE(SUM(CASE WHEN t.entryType = com.krrish.expensetracker.expense_service.enums.EntryType.INCOME THEN t.amount ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN t.entryType = com.krrish.expensetracker.expense_service.enums.EntryType.EXPENSE THEN t.amount ELSE 0 END), 0)
+        FROM TransactionEntity t
+        WHERE LOWER(t.ownerEmail) = LOWER(:ownerEmail)
+    """)
+    List<Object[]> sumIncomeAndExpenseByOwner(@Param("ownerEmail") String ownerEmail);
+
+    // Calculate total income or expense for a user (kept for compatibility).
     @Query("""
         SELECT COALESCE(SUM(t.amount), 0)
         FROM TransactionEntity t

@@ -154,17 +154,19 @@ BAL_RESP=$(curl -fsS "${GATEWAY_URL}/api/v1/balance" \
     -H "Authorization: Bearer ${TOKEN}")
 python3 -c 'import json,sys; from decimal import Decimal; b=json.load(sys.stdin); assert Decimal(str(b["netBalance"])) == Decimal("749.50"), b' <<< "${BAL_RESP}"
 
-echo "7. Verifying distributed Redis rate limiting (429 on /api/v1/auth/login burst)..."
-GOT_429=false
-for i in $(seq 1 15); do
-    STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${GATEWAY_URL}/api/v1/auth/login" \
+echo "7. Verifying distributed Redis rate limiting (429 on concurrent /api/v1/auth/login burst > 20)..."
+STATUS_FILE=$(mktemp)
+for i in $(seq 1 35); do
+    curl -s -o /dev/null -w '%{http_code}\n' -X POST "${GATEWAY_URL}/api/v1/auth/login" \
         -H "Content-Type: application/json" \
-        -d "{\"email\":\"${EMAIL}\",\"password\":\"${PASSWORD}\"}")
-    if [ "${STATUS}" = "429" ]; then
-        GOT_429=true
-        break
-    fi
+        -d "{\"email\":\"${EMAIL}\",\"password\":\"${PASSWORD}\"}" >> "${STATUS_FILE}" &
 done
+wait
+GOT_429=false
+if grep -q '^429$' "${STATUS_FILE}"; then
+    GOT_429=true
+fi
+rm -f "${STATUS_FILE}"
 if [ "${GOT_429}" != "true" ]; then
     echo "Expected HTTP 429 from auth rate limiter burst, but did not observe one"
     exit 1
