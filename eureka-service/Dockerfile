@@ -12,7 +12,7 @@ COPY eureka-service/src eureka-service/src
 
 RUN mvn -B -pl eureka-service -am -DskipTests package
 
-FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
 WORKDIR /app
 RUN apk upgrade --no-cache && addgroup -S appgroup && adduser -S appuser -G appgroup
 COPY --from=builder /workspace/eureka-service/target/eureka-service-*.jar app.jar
