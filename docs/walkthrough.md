@@ -13,33 +13,41 @@ This guide walks through running the entire `expense-tracker-Grpc` platform manu
    ```
    *(If using Fish shell, add `~/.sdkman/candidates/java/current/bin` via `fish_add_path ~/.sdkman/candidates/java/current/bin`.)*
 2. **Docker & Docker Compose** (`docker compose version`).
-3. **Environment file (`.env`):**
+3. **Environment file (`.env`) & EdDSA JWT keys:**
    ```bash
    cp .env.example .env
+   ./scripts/generate-eddsa-keys.sh ed25519-v1
    ```
-   Generate strong secrets and put them in `.env`:
+   Generate strong database passwords and put them in `.env`:
    ```bash
-   openssl rand -hex 64   # JWT_SECRET
    openssl rand -hex 24   # POSTGRES_PASSWORD, PROFILE_DB_PASSWORD, EXPENSE_DB_PASSWORD
    ```
+   *(Optionally install local Gitleaks pre-commit hooks with `./scripts/install-hooks.sh`.)*
 
 ---
 
 ## Option A: Run the Full Stack with Docker Compose
 
-### 1. Start PostgreSQL + All 4 Services
+### 1. Start PostgreSQL, Redis & All 4 Services
 
 ```bash
 docker compose up -d --build
 ```
 
+Optional Prometheus + Grafana observability overlay:
+
+```bash
+docker compose -f compose.yaml -f observability/compose.observability.yml up -d
+```
+
 Startup order is enforced automatically by health checks in [`compose.yaml`](../compose.yaml):
 1. `postgres-db` (`postgres:18-alpine`) runs [`entrypoint.sh`](../entrypoint.sh) on first volume initialization to create `expense_tracker_profile_service` (owned by `profile_svc_user`) and `expense_tracker_expense_service` (owned by `expense_svc_user`).
-2. `eureka-service` starts on `:8761` and becomes ready.
-3. `profile-service` (`:8081` HTTP, `:9091` gRPC) and `expense-service` (`:8082` HTTP, `:9092` gRPC) run **Flyway** migrations (`V1__init_profiles.sql` and `V1__init_expense.sql`), validate schemas (`hibernate.ddl-auto: validate`), and register with Eureka.
-4. `api-gateway` (`:8080`) starts once Eureka, `profile-service`, and `expense-service` are healthy.
+2. `redis-rate-limiter` (`redis:7-alpine`) serves atomic 4-tier Token Bucket rate limiting state.
+3. `eureka-service` starts on `:8761` and becomes ready.
+4. `profile-service` (`:8081` HTTP, `:9091` gRPC) and `expense-service` (`:8082` HTTP, `:9092` gRPC) run **Flyway** migrations (`V1` + `V2__performance_indexes.sql`), validate schemas (`hibernate.ddl-auto: validate`), and register with Eureka.
+5. `api-gateway` (`:8080`) starts once Redis, Eureka, `profile-service`, and `expense-service` are healthy.
 
-### 2. Verify Containers & Health Probes
+### 2. Verify Containers, Health Probes & Smoke Test
 
 ```bash
 docker compose ps
@@ -47,9 +55,10 @@ curl -s http://localhost:8761/actuator/health/readiness
 curl -s http://localhost:8081/actuator/health/readiness
 curl -s http://localhost:8082/actuator/health/readiness
 curl -s http://localhost:8080/actuator/health/readiness
+./scripts/compose-smoke-test.sh
 ```
 
-All readiness endpoints return `{"status":"UP"}`. You can also view registered instances at `http://localhost:8761`.
+All readiness endpoints return `{"status":"UP"}` and `/actuator/prometheus` exposes scrape metrics on each service. You can view registered instances at `http://localhost:8761`, Prometheus at `http://localhost:9090`, and Grafana at `http://localhost:3000` (when the overlay is running).
 
 ---
 
@@ -87,7 +96,7 @@ docker compose ps postgres
 What this executes:
 1. Compiles all 6 `.proto` files in [`grpc-contracts`](../grpc-contracts) into Java messages & gRPC stubs (`ProfileServiceGrpc`, `ExpenseServiceGrpc`).
 2. Compiles `eureka-service`, `api-gateway`, `profile-service`, and `expense-service`.
-3. Runs all **24 JUnit 5 tests** (`api-gateway`: 6, `profile-service`: 9, `expense-service`: 9).
+3. Runs all **68 Surefire tests** (`api-gateway`: 36, `profile-service`: 15, `expense-service`: 12, `grpc-contracts`: 5) and **5 Failsafe Testcontainers ITs** (`Postgres 18` + `Redis 7`).
 4. Packages executable Spring Boot JARs in each module's `target/`.
 
 To run tests for a single module:
@@ -152,7 +161,7 @@ docker exec postgres-db psql -U postgres -d expense_tracker_expense_service -c "
 
 ## End-to-End API Walkthrough via API Gateway (`:8080`)
 
-Interactive Swagger UI is available at:
+Interactive Swagger UI is available **outside the `prod` profile** (`SPRING_PROFILES_ACTIVE` unset or `dev`; disabled and non-public in `prod`):
 - Gateway: `http://localhost:8080/swagger-ui.html`
 - Profile Service: `http://localhost:8081/swagger-ui.html`
 - Expense Service: `http://localhost:8082/swagger-ui.html`

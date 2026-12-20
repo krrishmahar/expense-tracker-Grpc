@@ -3,7 +3,7 @@
 A multi-module Spring Boot and Spring Cloud microservices backend for tracking personal income, expenses, categories, and net balances, built around shared **gRPC / Protocol Buffers** contracts (`grpc-contracts`), **Netflix Eureka** service discovery, **Spring Cloud Gateway (WebFlux)**, and **PostgreSQL**.
 
 > [!NOTE]
-> **Project Status:** **Phases 1–6 are complete.** All services (`eureka-service`, `profile-service`, `expense-service`, `api-gateway`), `grpc-contracts`, 24 automated JUnit tests, Flyway schema migrations, Actuator health/metrics, multi-stage non-root Dockerfiles, full-stack `compose.yaml`, `.env` configuration, and GitHub Actions CI are implemented and verified end-to-end.
+> **Project Status:** All core services (`eureka-service`, `profile-service`, `expense-service`, `api-gateway`), `grpc-contracts`, `68` Surefire tests + `5` Testcontainers Failsafe ITs, EdDSA JWKS key rotation, 4-tier Redis rate limiting, Resilience4j, Flyway `V1`/`V2` migrations, Prometheus/Grafana overlay + k6 suite, `@sha256`-pinned non-root Dockerfiles (published to `docker.io/krrishmahar/<service>:{e0f96fe,latest}`), `buf.yaml`, Compose smoke test, and GitHub Actions CI + CodeQL + Gitleaks + Trivy (`.trivyignore`) + Dependabot are implemented and passing on `e0f96fe`. *(SonarQube CI awaits disabling Automatic Analysis in SonarCloud UI.)*
 
 ---
 
@@ -22,6 +22,7 @@ flowchart LR
     Contracts -. "Shared Contracts" .-> Gateway
     Profile --> DB1[("PostgreSQL\nexpense_tracker_profile_service")]
     Expense --> DB2[("PostgreSQL\nexpense_tracker_expense_service")]
+    Gateway --> Redis[("Redis 7\n4-tier rate limiter")]
 ```
 
 ---
@@ -30,11 +31,11 @@ flowchart LR
 
 | Module | Artifact ID | Role | Key Dependencies Configured | Current State |
 | :--- | :--- | :--- | :--- | :--- |
-| Root | `expense-tracker-parent` | Parent POM, BOMs (`spring-cloud-dependencies`, `spring-grpc-dependencies`), shared properties | Spring Boot `3.5.16`, Spring Cloud `2025.0.3`, Spring gRPC `0.11.0` (`grpc 1.74.0`, `protobuf 4.31.1`), `jjwt 0.12.6` | Configured |
-| [`eureka-service`](eureka-service/pom.xml) | `eureka-service` | Service registry (`eureka-server` on port `8761`) | `spring-cloud-starter-netflix-eureka-server`, `spring-boot-maven-plugin` | Runnable (`@EnableEurekaServer` verified on `:8761`) |
-| [`api-gateway`](api-gateway/pom.xml) | `api-gateway` | Reactive REST-to-gRPC gateway facade & JWT edge verification | `spring-cloud-starter-gateway-server-webflux`, Security, Validation, Eureka client, `spring-grpc-client-spring-boot-starter`, `grpc-contracts`, `jjwt`, Springdoc OpenAPI, Lombok | Implemented (HTTP `:8080` -> gRPC via Eureka `grpc-port`, E2E verified) |
-| [`profile-service`](profile-service/pom.xml) | `profile-service` | User registration, login, JWT issuance, profile lookup | Web, Data JPA, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Implemented (`ProfileService` gRPC `:9091` + REST `:8081`, verified against Postgres) |
-| [`expense-service`](expense-service/pom.xml) | `expense-service` | Categories, transactions, income tracking, balance calculation | Web, Data JPA, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Springdoc OpenAPI, Lombok | Implemented (`ExpenseService` gRPC `:9092` + REST `:8082`, verified against Postgres) |
+| Root | `expense-tracker-parent` | Parent POM, BOMs (`spring-cloud-dependencies`, `spring-grpc-dependencies`), security overrides | Spring Boot `3.5.16`, Spring Cloud `2025.0.3`, Spring gRPC `0.11.0` (`grpc 1.74.0`, `protobuf 4.31.1`), `jjwt 0.13.0`, `guava 33.7.2-jre` | Configured |
+| [`eureka-service`](eureka-service/pom.xml) | `eureka-service` | Service registry (`eureka-server` on port `8761`) | `spring-cloud-starter-netflix-eureka-server`, Actuator, `micrometer-registry-prometheus` | Runnable (`@EnableEurekaServer` verified on `:8761`) |
+| [`api-gateway`](api-gateway/pom.xml) | `api-gateway` | Reactive REST-to-gRPC gateway facade, EdDSA JWKS cache, 4-tier Redis rate limiter, Resilience4j | WebFlux Gateway, Security, Redis Reactive, Resilience4j, Validation, Eureka client, `spring-grpc-client-spring-boot-starter`, `grpc-contracts`, `jjwt`, Prometheus, Springdoc OpenAPI, Lombok | Implemented (HTTP `:8080` -> gRPC via Eureka `grpc-port`, E2E verified) |
+| [`profile-service`](profile-service/pom.xml) | `profile-service` | User registration, login, EdDSA/HS256 JWT issuance, JWKS endpoint, profile lookup | Web, Data JPA, Flyway, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Prometheus, Springdoc OpenAPI, Lombok | Implemented (`ProfileService` gRPC `:9091` + REST `:8081`, `/.well-known/jwks.json`) |
+| [`expense-service`](expense-service/pom.xml) | `expense-service` | Categories, transactions, income tracking, balance calculation | Web, Data JPA, Flyway, Security, Validation, Eureka client, `spring-grpc-spring-boot-starter`, `grpc-contracts`, PostgreSQL, `jjwt`, Prometheus, Springdoc OpenAPI, Lombok | Implemented (`ExpenseService` gRPC `:9092` + REST `:8082`, Flyway `V1`/`V2`) |
 | [`grpc-contracts`](grpc-contracts/pom.xml) | `grpc-contracts` | Shared `.proto` contracts and generated gRPC/Protobuf Java stubs | `grpc-protobuf`, `grpc-stub`, `protobuf-java-util`, `protobuf-maven-plugin` | Compiled & installed (`ProfileService` & `ExpenseService` stubs) |
 
 ---
@@ -64,34 +65,41 @@ See [gRPC Contracts Documentation](docs/grpc-contracts.md) for every RPC signatu
 
 ## Quick Start
 
-### 1. Create `.env` Secrets
+### 1. Create `.env` Secrets & EdDSA Keys
 
-Copy [`.env.example`](.env.example) to `.env` and generate strong secrets (never commit `.env`):
+Copy [`.env.example`](.env.example) to `.env`, generate strong database passwords, and generate an Ed25519 JWT signing keypair (never commit `.env` or private keys):
 
 ```bash
 cp .env.example .env
-openssl rand -hex 64   # paste into JWT_SECRET
+./scripts/generate-eddsa-keys.sh ed25519-v1
 openssl rand -hex 24   # generate POSTGRES_PASSWORD, PROFILE_DB_PASSWORD, EXPENSE_DB_PASSWORD
 ```
 
 ### 2. Start the Full Stack with Docker Compose
 
-[`compose.yaml`](compose.yaml) builds all 4 Spring Boot services (`eclipse-temurin:21-jre-alpine`, non-root `appuser`) and starts `postgres:18-alpine` (`postgres-db`), `eureka-service`, `profile-service`, `expense-service`, and `api-gateway` with health checks and Flyway migrations:
+[`compose.yaml`](compose.yaml) builds all 4 Spring Boot services (`@sha256`-pinned `eclipse-temurin:21-jre-alpine`, non-root `appuser`) and starts `postgres:18-alpine` (`postgres-db`), `redis:7-alpine` (`redis-rate-limiter`), `eureka-service`, `profile-service`, `expense-service`, and `api-gateway` with health checks and Flyway `V1`/`V2` migrations:
 
 ```bash
 docker compose up -d --build
 docker compose ps
 ```
 
-See [Database & Docker Documentation](docs/database-and-docker.md) for least-privilege DB provisioning, health endpoints, and reset commands.
-
-### 3. Build & Test Locally with Maven Wrapper
+Optional Prometheus + Grafana observability overlay:
 
 ```bash
-./mvnw clean verify
+docker compose -f compose.yaml -f observability/compose.observability.yml up -d
 ```
 
-### 3. API Gateway Endpoints (`http://localhost:8080`)
+See [Database & Docker Documentation](docs/database-and-docker.md) for least-privilege DB provisioning, published Docker Hub images (`krrishmahar/<service>:{e0f96fe,latest}`), Trivy scanning, and reset commands.
+
+### 3. Build, Test & Smoke Check
+
+```bash
+./mvnw -B verify
+./scripts/compose-smoke-test.sh
+```
+
+### 4. API Gateway Endpoints (`http://localhost:8080`)
 
 | Area | Endpoints | Auth |
 | :--- | :--- | :--- |
@@ -99,7 +107,8 @@ See [Database & Docker Documentation](docs/database-and-docker.md) for least-pri
 | Categories | `POST /api/v1/categories`, `GET /api/v1/categories`, `GET /api/v1/categories/{id}`, `PUT /api/v1/categories/{id}`, `DELETE /api/v1/categories/{id}` | Bearer JWT |
 | Transactions | `POST /api/v1/transactions`, `GET /api/v1/transactions?categoryId=&type=`, `GET /api/v1/transactions/{id}`, `PUT /api/v1/transactions/{id}`, `DELETE /api/v1/transactions/{id}` | Bearer JWT |
 | Income & Balance | `GET /api/v1/income`, `PUT /api/v1/income`, `POST /api/v1/income/add`, `GET /api/v1/balance` | Bearer JWT |
-| Swagger UI | `http://localhost:8080/swagger-ui.html` (and `/v3/api-docs`) | Public |
+| JWKS (`profile-service`) | `GET http://localhost:8081/.well-known/jwks.json` | Public |
+| Swagger UI (non-prod only) | `http://localhost:8080/swagger-ui.html` (and `/v3/api-docs`) | Disabled in `prod` |
 
 ---
 
@@ -110,7 +119,9 @@ See [Database & Docker Documentation](docs/database-and-docker.md) for least-pri
 - [gRPC Contracts](docs/grpc-contracts.md) — Complete reference for `profile.proto`, `expense.proto`, and `crud/*.proto`.
 - [Database & Docker Setup](docs/database-and-docker.md) — PostgreSQL Compose configuration, `entrypoint.sh` multi-DB provisioning, and Postgres 18 volume layout.
 - [Development History & Roadmap](docs/development-and-roadmap.md) — Git commit history walkthrough, build notes, and next implementation milestones.
-- [DevOps Implementation Roadmap](docs/PLAN.md) — Current-state DevOps assessment, phased roadmap (Phases A–H), security/resilience gaps, and testing strategy.
+- [DevOps Implementation Roadmap](docs/PLAN.md) — Current-state DevOps assessment, completed phases (A–C, Step 3, core Phase G), security/Trivy status, and remaining hardening items.
+- [Future Roadmap](docs/FUTURE_PLAN.md) — Spring Boot 4.x upgrade prerequisite, remaining observability (OTel/Loki/Alertmanager), Terraform IaC, CD/rollback, Kubernetes networking, and Envoy/Istio.
+- [Performance Suite (`perf/`)](perf/README.md) — k6 load/stress/spike/endurance/rate-limit tests and analysis.
 
 ---
 

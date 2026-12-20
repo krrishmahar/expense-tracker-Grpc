@@ -1,6 +1,8 @@
 # Expense Tracker Future Plan (Observability, Cloud IaC, CD, Kubernetes & Service Mesh)
 
-This document holds the **deferred / future phases** moved out of [PLAN.md](PLAN.md) so the active roadmap stays focused on completing **Phase A/B polish**, **Rate Limiting & Resilience4j** in `api-gateway`, **Phase C (CI & standardized testing)**, and **Phase G (DevSecOps & edge security)**.
+This document holds the **deferred / future phases** moved out of [PLAN.md](PLAN.md) so the active roadmap stays focused on remaining **Phase G hardening** (SonarCloud Automatic Analysis toggle, CORS/security headers/body size caps, gRPC TLS, audit logging, `SECURITY.md`, and the Spring Boot 4.x upgrade).
+
+Completed active milestones already include **Phase A/B**, **4-tier Redis rate limiting & Resilience4j**, **EdDSA JWKS rotation**, **Phase C (CI unit/IT, Buf, Compose smoke)**, **Prometheus/Grafana overlay + k6 perf suite**, and **Trivy (with `.trivyignore`), CodeQL, Gitleaks, Dependabot**.
 
 Each future track follows the 3-step learning-and-application loop:
 1. **Learn the concept**
@@ -24,13 +26,15 @@ flowchart LR
 
 ---
 
-## Track 1 (Phase F) — Learn & Apply Observability (`Started — ~20%`)
+## Track 1 (Phase F) — Learn & Apply Observability (`In Progress — ~60%`)
 
-**Priority:** P1 (core metrics P0 before production). **Estimated effort:** 14–20 engineering hours.
+**Priority:** P1. **Remaining estimated effort:** 8–12 engineering hours.
 
 ### Already in place (from active baseline)
-- Spring Boot Actuator `health` (`livenessstate`, `readinessstate`), `info`, and `metrics` endpoints exposed across all 4 deployables (`eureka-service`, `api-gateway`, `profile-service`, `expense-service`).
+- Spring Boot Actuator `health` (`livenessstate`, `readinessstate`), `info`, `metrics`, and **`prometheus`** (`/actuator/prometheus` via `micrometer-registry-prometheus`) exposed across all 4 deployables (`eureka-service`, `api-gateway`, `profile-service`, `expense-service`).
 - Spring gRPC health service enabled on `profile-service` and `expense-service`.
+- Optional **Prometheus (`prom/prometheus:v3.2.1`) + Grafana (`grafana/grafana:11.5.2`)** overlay in [`observability/compose.observability.yml`](../observability/compose.observability.yml) with provisioned datasource, [`expense-tracker.json`](../observability/grafana/dashboards/expense-tracker.json) dashboard, and [`promql-examples.md`](../observability/promql-examples.md).
+- **k6** performance suite in [`perf/`](../perf) (baseline, load, stress, spike, endurance, scalability, rate-limit, gRPC load, E2E) with documented results.
 
 ### Step 1 & 2 — Concepts & Toolset
 - **Metrics (RED / USE):** Rate, Errors, Duration for HTTP/gRPC endpoints; Utilization, Saturation, Errors for JVM threads, heap/GC, HikariCP pools, and Redis connections.
@@ -39,12 +43,10 @@ flowchart LR
 - **Tracing & Correlation:** OpenTelemetry context propagation (`traceparent` / W3C trace context across WebFlux HTTP -> gRPC metadata -> JDBC) and structured JSON logs (`traceId`, `spanId`, `requestId`, route, status, duration—never logging raw JWTs or passwords).
 
 ### Step 3 — Apply in This Project
-- [ ] Add `micrometer-registry-prometheus` across `api-gateway`, `profile-service`, `expense-service`, and `eureka-service`, exposing `/actuator/prometheus`.
-- [ ] Add **Prometheus** and **Grafana** services to local `compose.yaml` (or a `compose.observability.yml` profile).
-- [ ] Build Grafana dashboards specifically monitoring the **Phase A/B resilience controls**:
-  - **Rejected requests:** HTTP `429 Too Many Requests` counter by route, IP/user key, and limiter type (Redis `RequestRateLimiter` vs. Resilience4j `Bulkhead`/`RateLimiter`).
-  - **Circuit breaker states & transitions:** `resilience4j_circuitbreaker_state` (`CLOSED`, `OPEN`, `HALF_OPEN`), failure rate, slow call rate, and `resilience4j_circuitbreaker_not_permitted_calls_total` for `profile-service` and `expense-service`.
-  - **Latency & downstream failures:** P50/P95/P99 HTTP gateway latency, gRPC client/server RPC duration histograms, `DEADLINE_EXCEEDED` / `UNAVAILABLE` / `503` counts, HikariCP active/pending connections, and JVM GC/heap metrics.
+- [x] Add `micrometer-registry-prometheus` across `api-gateway`, `profile-service`, `expense-service`, and `eureka-service`, exposing `/actuator/prometheus`.
+- [x] Add **Prometheus** and **Grafana** services via [`observability/compose.observability.yml`](../observability/compose.observability.yml).
+- [x] Build initial Grafana dashboard ([`expense-tracker.json`](../observability/grafana/dashboards/expense-tracker.json)) and PromQL reference ([`promql-examples.md`](../observability/promql-examples.md)).
+- [ ] Expand Grafana alerts/panels for rejected `429` requests by tier/key, Resilience4j circuit breaker state transitions (`resilience4j_circuitbreaker_state`), gRPC `DEADLINE_EXCEEDED`/`UNAVAILABLE`, HikariCP saturation, and JVM GC/heap.
 - [ ] Add **Micrometer Tracing + OpenTelemetry** propagation from `api-gateway` WebFlux controllers -> `GrpcStubResolver` client interceptors -> `profile-service`/`expense-service` gRPC servers -> PostgreSQL.
 - [ ] Add structured JSON logging and **Loki** log aggregation (correlated by `traceId`), plus **Alertmanager** rules (zero healthy instances, `5xx` ratio spike, P95 SLO breach, circuit breaker stuck `OPEN`, DB pool saturation, Flyway migration failure).
 
@@ -61,14 +63,23 @@ flowchart LR
 
 ---
 
-## Track 3 (Phase E) — Continuous Delivery & Rollback (`Not Started — 0%`)
+## Track 3 (Phase E) — Continuous Delivery & Rollback (`Started — ~25%`)
 
-**Priority:** P1/P2. **Estimated effort:** 10–20 engineering hours.
+**Priority:** P1/P2. **Estimated effort:** 8–16 engineering hours.
 
+- [x] Generate CycloneDX SBOM artifacts in CI ([`.github/workflows/security.yml`](../.github/workflows/security.yml)) and publish Trivy-scanned Docker Hub images (`docker.io/krrishmahar/<service>:{e0f96fe,latest}`).
+- [ ] Automate Docker Hub image build/scan/push in GitHub Actions (using `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets) on `main`/release tags.
 - [ ] Define `dev`, `staging`, and `prod` environments with immutable OCI image tags/digests and GitHub OIDC authentication (no long-lived cloud keys).
-- [ ] Generate CycloneDX/Syft SBOMs and Cosign image provenance/signatures on release images.
+- [ ] Add Cosign image provenance/signatures on release images.
 - [ ] Run backward-compatible Flyway migrations as a pre-backup-protected release step (never blindly rolling back destructive DDL; use expand-and-contract + forward-fix SQL).
 - [ ] Gate environment promotion on Actuator readiness + HTTP/gRPC smoke tests and implement automated rollback on health or smoke failure.
+
+## Track 0 (Prerequisite Maintenance) — Spring Boot 4.x Migration (Before `2027-06-30`)
+
+**Priority:** P1 (scheduled before `.trivyignore` expiry). **Estimated effort:** 8–16 engineering hours.
+
+- [ ] Upgrade Spring Boot `3.5.16` -> `4.x` (Spring Framework `7.0.9+`), Spring Cloud, Spring gRPC, and SpringDoc to obtain OSS fixes for `CVE-2026-47884`, `CVE-2026-47890`, and `CVE-2026-47892` (`6.2.20` is commercial-only).
+- [ ] Remove the temporary suppressions from [`.trivyignore`](../.trivyignore) and verify CI Trivy scans pass cleanly with zero ignored Spring CVEs.
 
 ---
 
