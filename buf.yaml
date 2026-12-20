@@ -1,0 +1,6 @@
+version: v2
+modules:
+  - path: grpc-contracts/src/main/proto
+breaking:
+  use:
+    - WIRE_JSON

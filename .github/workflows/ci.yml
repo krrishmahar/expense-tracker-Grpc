@@ -7,7 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  build-and-test:
+  unit-and-integration-tests:
+    name: Unit, Slice & Testcontainers Integration Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,12 +21,56 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Run Maven verify (Protobuf + compile + unit/slice tests)
-        run: ./mvnw -B clean verify
+      - name: Run unit, slice, and in-process gRPC tests
+        run: ./mvnw -B test
 
-      - name: Build service Docker images
+      - name: Run Testcontainers integration tests and package artifacts
+        run: ./mvnw -B verify -DskipTests=false -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Publish Surefire and Failsafe test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maven-test-reports
+          path: |
+            **/target/surefire-reports/*.xml
+            **/target/failsafe-reports/*.xml
+          if-no-files-found: warn
+
+  proto-contract-check:
+    name: Protobuf Breaking Change Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Buf
+        uses: bufbuild/buf-setup-action@v1
+
+      - name: Check backward compatibility against base branch
+        if: github.event_name == 'pull_request'
+        run: buf breaking --against ".git#branch=origin/${{ github.base_ref }}"
+
+      - name: Check backward compatibility against previous commit on main
+        if: github.event_name == 'push'
         run: |
-          docker build -f eureka-service/Dockerfile -t expense-tracker/eureka-service:ci .
-          docker build -f profile-service/Dockerfile -t expense-tracker/profile-service:ci .
-          docker build -f expense-service/Dockerfile -t expense-tracker/expense-service:ci .
-          docker build -f api-gateway/Dockerfile -t expense-tracker/api-gateway:ci .
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            buf breaking --against ".git#ref=HEAD~1"
+          else
+            echo "Initial commit; skipping buf breaking comparison."
+          fi
+
+  compose-smoke-test:
+    name: Docker Compose End-to-End Smoke Test
+    needs: [unit-and-integration-tests, proto-contract-check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run full-stack Compose smoke test
+        run: |
+          chmod +x scripts/compose-smoke-test.sh
+          ./scripts/compose-smoke-test.sh

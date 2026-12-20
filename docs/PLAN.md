@@ -285,24 +285,22 @@ Completed:
 - [x] Wrapped `profileService` and `expenseService` gRPC calls in [`GrpcResilienceExecutor.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/grpc/GrpcResilienceExecutor.java) + [`GatewayMapper.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/service/GatewayMapper.java) with separate CircuitBreaker, TimeLimiter (`5.5s`), idempotent-read-only Retry, and Bulkhead policies ignoring `4xx` gRPC errors.
 - [x] Mapped `CallNotPermittedException` (`503`), `BulkheadFullException` (`503`), and `TimeoutException` (`504`) in [`GatewayExceptionHandler.java`](../api-gateway/src/main/java/com/krrish/expensetracker/api_gateway/exception/GatewayExceptionHandler.java) and verified state transitions (`CLOSED -> OPEN -> HALF_OPEN -> CLOSED`) + isolation in [`GrpcResilienceExecutorTest.java`](../api-gateway/src/test/java/com/krrish/expensetracker/api_gateway/grpc/GrpcResilienceExecutorTest.java) and [`GatewayWebFluxTest.java`](../api-gateway/src/test/java/com/krrish/expensetracker/api_gateway/controller/GatewayWebFluxTest.java).
 
-### Phase C — CI & Standardized Testing (`In Progress — ~35%`)
+### Phase C — CI & Standardized Testing (`In Progress — ~75%`)
 
-**Priority:** P0/P1. **Remaining effort:** 8–14 engineering hours.
+**Priority:** P0/P1. **Remaining effort:** 3–5 engineering hours.
 
 Completed:
 
-- [x] GitHub Actions workflow (`.github/workflows/ci.yml`) on `push`/`pull_request` to `main` with Java 21 + Maven cache.
-- [x] Runs `./mvnw -B clean verify` (Protobuf generation, compile, 24 unit/slice/gRPC tests, packaging) and builds all 4 Docker images.
+- [x] GitHub Actions workflow ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) on `push`/`pull_request` to `main` with Java 21 + Maven cache.
+- [x] Separated **Unit & Slice tests** (`./mvnw -B test` — 39 tests) and **Testcontainers Integration tests** (`./mvnw -B verify` — 5 `*IT.java` tests against PostgreSQL 18 & Redis 7) with Surefire/Failsafe XML report artifacts uploaded (`actions/upload-artifact@v4`).
+- [x] **Contract compatibility check:** [`buf.yaml`](../buf.yaml) (`WIRE_JSON` breaking rules on `grpc-contracts/src/main/proto`) wired into `proto-contract-check` CI job via `buf breaking`.
+- [x] **End-to-end Compose smoke test:** [`scripts/compose-smoke-test.sh`](../scripts/compose-smoke-test.sh) boots [`compose.yaml`](../compose.yaml), verifies readiness, exercises register -> profile -> category -> income -> transaction -> balance (`749.50`) + `429` burst rate limiting, and is wired into `compose-smoke-test` CI job.
 
 Remaining:
 
-- [ ] Add **standardized test stages** in CI:
-  - Unit & slice tests (`mvn test`),
-  - Integration tests with **Testcontainers** (`mvn verify` / Failsafe `*IT.java`),
-  - **Contract compatibility** check for `.proto` files (`buf breaking`),
-  - **Smoke test** stage spinning up `compose.yaml` and executing end-to-end HTTP + gRPC + Flyway/Actuator health checks.
+- [ ] Verify green remote GitHub Actions run across all 3 Phase C jobs (`unit-and-integration-tests`, `proto-contract-check`, `compose-smoke-test`).
 - [ ] Add **CI security & audit gates** (SAST, Trivy primary/secondary/deps/container scanning, Gitleaks secret detection, Dependabot — detailed in Phase G).
-- [ ] Publish JUnit/Surefire/Failsafe test reports and SBOM/provenance artifacts; configure branch protection on `main`.
+- [ ] Publish SBOM/provenance artifacts and configure branch protection requiring CI checks on `main`.
 
 ### Deferred / Future Phases (Moved to [`FUTURE_PLAN.md`](FUTURE_PLAN.md))
 
