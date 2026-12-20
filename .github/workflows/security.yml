@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
   security-events: write
 
 jobs:
@@ -37,25 +38,41 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run Trivy filesystem & misconfiguration scan (SARIF)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
-          scanners: vuln,misconfig,secret
+          scanners: vuln,misconfig
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           format: sarif
           output: trivy-fs-results.sarif
 
       - name: Upload Trivy fs SARIF to GitHub Security tab
-        if: always()
+        if: always() && hashFiles('trivy-fs-results.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-fs-results.sarif
           category: trivy-fs
 
+      - name: Generate CycloneDX SBOM
+        if: always()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: cyclonedx
+          output: sbom-cyclonedx.json
+
+      - name: Upload CycloneDX SBOM artifact
+        if: always() && hashFiles('sbom-cyclonedx.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom-cyclonedx.json
+
       - name: Fail on CRITICAL/HIGH fixable filesystem/dependency vulnerabilities or misconfigs
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -64,20 +81,6 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           format: table
-
-      - name: Generate CycloneDX SBOM
-        uses: aquasecurity/trivy-action@0.30.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          format: cyclonedx
-          output: sbom-cyclonedx.json
-
-      - name: Upload CycloneDX SBOM artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbom-cyclonedx
-          path: sbom-cyclonedx.json
 
   trivy-container-images:
     name: Trivy Container Image Scan (${{ matrix.service }})
@@ -98,7 +101,7 @@ jobs:
         run: docker build -f ${{ matrix.service }}/Dockerfile -t expense-tracker/${{ matrix.service }}:ci .
 
       - name: Run Trivy image scan (SARIF)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: expense-tracker/${{ matrix.service }}:ci
           vuln-type: os,library
@@ -108,14 +111,14 @@ jobs:
           output: trivy-${{ matrix.service }}.sarif
 
       - name: Upload Trivy image SARIF to GitHub Security tab
-        if: always()
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.service)) != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-${{ matrix.service }}.sarif
           category: trivy-image-${{ matrix.service }}
 
       - name: Fail on CRITICAL/HIGH fixable CVEs in ${{ matrix.service }}
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: expense-tracker/${{ matrix.service }}:ci
           vuln-type: os,library

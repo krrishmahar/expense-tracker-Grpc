@@ -1,0 +1,54 @@
+name: SonarQube
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    name: SonarQube Analysis & Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check SonarQube secrets configuration
+        id: check-secrets
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          if [ -n "${SONAR_TOKEN}" ] && [ -n "${SONAR_HOST_URL}" ]; then
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::warning::SONAR_TOKEN or SONAR_HOST_URL is not configured; skipping SonarQube analysis."
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout repository with full history
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Run tests and SonarQube analysis with Quality Gate
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: >
+          ./mvnw -B verify
+          org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.projectKey=expense-tracker-grpc
+          -Dsonar.qualitygate.wait=true
+          -Dsonar.qualitygate.timeout=300
