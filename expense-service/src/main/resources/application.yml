@@ -39,10 +39,17 @@ eureka:
 
 app:
   jwt:
-    active-key-id: ${JWT_ACTIVE_KEY_ID:v1}
+    algorithm: ${JWT_ALGORITHM:EdDSA}
+    active-key-id: ${JWT_ACTIVE_KEY_ID:ed25519-v1}
     secret: ${JWT_SECRET:expense-tracker-dev-jwt-secret-key-at-least-32-bytes}
     previous-keys: ${JWT_PREVIOUS_KEYS:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    jwks:
+      uri: ${JWT_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+      cache-ttl: ${JWT_JWKS_CACHE_TTL:5m}
+      min-refetch-interval: ${JWT_JWKS_MIN_REFETCH_INTERVAL:30s}
+      connect-timeout: ${JWT_JWKS_CONNECT_TIMEOUT:3s}
+      request-timeout: ${JWT_JWKS_REQUEST_TIMEOUT:5s}
 
 management:
   endpoints:

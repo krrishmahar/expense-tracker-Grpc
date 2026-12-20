@@ -57,6 +57,7 @@ import static org.mockito.Mockito.when;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "eureka.client.enabled=false",
+                "app.jwt.algorithm=HS256",
                 "app.jwt.secret=test-jwt-secret-key-at-least-32-bytes-long",
                 "app.rate-limit.enabled=true",
                 "app.rate-limit.fail-open=false",

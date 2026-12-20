@@ -39,10 +39,20 @@ eureka:
 
 app:
   jwt:
-    active-key-id: ${JWT_ACTIVE_KEY_ID:v1}
+    algorithm: ${JWT_ALGORITHM:EdDSA}
+    active-key-id: ${JWT_ACTIVE_KEY_ID:ed25519-v1}
     secret: ${JWT_SECRET:expense-tracker-dev-jwt-secret-key-at-least-32-bytes}
     previous-keys: ${JWT_PREVIOUS_KEYS:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    eddsa:
+      private-key: ${JWT_EDDSA_PRIVATE_KEY:}
+      public-key: ${JWT_EDDSA_PUBLIC_KEY:}
+      private-key-file: ${JWT_EDDSA_PRIVATE_KEY_FILE:}
+      public-key-file: ${JWT_EDDSA_PUBLIC_KEY_FILE:}
+      previous-public-keys: ${JWT_EDDSA_PREVIOUS_PUBLIC_KEYS:}
+      previous-public-keys-dir: ${JWT_EDDSA_PREVIOUS_PUBLIC_KEYS_DIR:}
+      auto-generate: ${JWT_EDDSA_AUTO_GENERATE:true}
+      jwks-cache-max-age-seconds: ${JWT_JWKS_CACHE_MAX_AGE_SECONDS:300}
 
 management:
   endpoints:

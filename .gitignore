@@ -230,5 +230,9 @@ out/
 .env.*
 !.env.example
 
+# Generated Ed25519 signing keys (never commit private keys)
+keys/
+*.priv.pem
+
 .vscode
 .idea

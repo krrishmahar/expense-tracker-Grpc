@@ -10,11 +10,22 @@ spring:
       hibernate:
         format_sql: false
 
+# Production profile: fail fast if DB or JWT keys/secrets are missing.
 app:
   jwt:
-    active-key-id: ${JWT_ACTIVE_KEY_ID:v1}
-    secret: ${JWT_SECRET}
+    algorithm: ${JWT_ALGORITHM:EdDSA}
+    active-key-id: ${JWT_ACTIVE_KEY_ID:ed25519-v1}
+    secret: ${JWT_SECRET:}
     previous-keys: ${JWT_PREVIOUS_KEYS:}
+    eddsa:
+      private-key: ${JWT_EDDSA_PRIVATE_KEY:}
+      public-key: ${JWT_EDDSA_PUBLIC_KEY:}
+      private-key-file: ${JWT_EDDSA_PRIVATE_KEY_FILE:}
+      public-key-file: ${JWT_EDDSA_PUBLIC_KEY_FILE:}
+      previous-public-keys: ${JWT_EDDSA_PREVIOUS_PUBLIC_KEYS:}
+      previous-public-keys-dir: ${JWT_EDDSA_PREVIOUS_PUBLIC_KEYS_DIR:}
+      auto-generate: false
+      jwks-cache-max-age-seconds: ${JWT_JWKS_CACHE_MAX_AGE_SECONDS:300}
 
 springdoc:
   api-docs:
